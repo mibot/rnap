@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aprendizaje Profundo y Reforzado</title>
+<link rel="stylesheet" href="assets/nb.css">
+</head>
+<body>
+<style>
+.ihero{padding:clamp(30px,5vw,60px) 0 10px}
+.ihero h1{font-size:clamp(34px,5.4vw,54px);max-width:900px}
+.stats{display:flex;flex-wrap:wrap;gap:6px 28px;margin:4px 0 0;font-size:16px}
+.stats b{font-size:30px;display:block;line-height:1.1}
+.map{position:relative;height:clamp(340px,44vw,470px);margin:22px 0 8px;border-top:3px solid var(--ink);border-bottom:1px solid var(--rule)}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map a text{transition:fill .15s}.map a:hover text.t{fill:var(--car)}
+.map a:focus-visible circle{stroke:var(--pru);stroke-width:4}
+.mapcap{color:var(--mute);font-size:15px;margin:0 0 10px}
+</style>
+<nav class="top"><span class="where">Carrera de Ciencia de Datos e Inteligencia Artificial · Facultad de Ciencias Matemáticas y Físicas · Universidad de Guayaquil</span></nav>
+<main class="wrap">
+<header class="ihero">
+<p class="kick">Asignatura 310 · Sexto semestre</p>
+<h1>Aprendizaje Profundo y Reforzado: cuadernos interactivos</h1>
+<p class="lead">Un cuaderno por tema del sílabo. Cada uno explica los subtemas con figuras que se manipulan en el navegador, código en NumPy y Keras, ejercicios y un notebook descargable para Colab.</p>
+<div class="stats"><span><b>4</b>unidades</span><span><b>16</b>cuadernos</span><span><b>4</b>disponibles</span></div>
+</header>
+<div class="map" id="map"><svg role="img" aria-label="Mapa del curso: 16 cuadernos en 4 unidades"></svg></div>
+<p class="mapcap">El curso dibujado como una red: cada columna es una unidad y cada nodo un cuaderno. Los nodos llenos ya están disponibles; haz clic para abrirlos.</p>
+</main>
+
+<style>
+.unit{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px 40px;padding:34px 0;border-top:1px solid var(--rule)}
+.uh h2{font-size:28px}.uh p:last-child{color:var(--mute);font-size:16px}
+.nbs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.nb>a,.nb>div{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:baseline;gap:10px;padding:12px 14px 4px;text-decoration:none;color:var(--ink)}
+.nb{border:1px solid var(--rule);border-radius:10px}
+.nb.on{border-color:var(--ink)}.nb.on:hover{border-color:var(--car)}
+.nb .num{font-weight:700;font-size:20px;color:var(--car);font-variant-numeric:tabular-nums}
+.nb:not(.on) .num{color:var(--mute)}
+.nb .tt{font-weight:600;font-size:18px;line-height:1.3}
+.nb .st{font-size:14px;color:var(--mute);white-space:nowrap}.nb.on .st{color:var(--pru);font-weight:600}
+.nb ul{margin:0;padding:0 14px 12px 76px;list-style:none;font-size:15px;color:var(--mute)}
+@media(max-width:760px){.unit{grid-template-columns:minmax(0,1fr)}.nb ul{padding-left:14px}.nb>a,.nb>div{grid-template-columns:44px minmax(0,1fr)}.nb .st{grid-column:2}}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px 34px;padding:30px 0;border-top:3px solid var(--ink)}
+.how h3{margin:0 0 6px;font-size:19px}.how p{margin:0;font-size:16px}
+</style>
+<main class="wrap">
+<section class="unit" id="u1"><div class="uh"><p class="kick">Unidad 1</p><h2>Redes Neuronales Profundas</h2><p>Del perceptrón al entrenamiento, la optimización, la regularización y la evaluación de redes profundas.</p></div><ol class="nbs"><li class="nb on"><a href="1-1.html"><span class="num">1.1</span><span class="tt">Fundamentos de Redes Neuronales</span><span class="st">Abrir</span></a><ul><li>1.1.1 Introducción al aprendizaje profundo; implementación desde cero con NumPy</li><li>1.1.2 Perceptrón y perceptrón multicapa (MLP)</li></ul></li><li class="nb on"><a href="1-2.html"><span class="num">1.2</span><span class="tt">Entrenamiento de Redes Neuronales</span><span class="st">Abrir</span></a><ul><li>1.2.1 Funciones de activación y funciones de pérdida</li><li>1.2.2 Descenso del gradiente y backpropagation; grafo computacional</li></ul></li><li class="nb on"><a href="1-3.html"><span class="num">1.3</span><span class="tt">Optimización y Regularización</span><span class="st">Abrir</span></a><ul><li>1.3.1 Optimizadores: SGD, momentum y Adam; tasa de aprendizaje</li><li>1.3.2 Regularización (Dropout, weight decay, early stopping) y Batch Normalization</li></ul></li><li class="nb on"><a href="1-4.html"><span class="num">1.4</span><span class="tt">Evaluación y Ajuste de Modelos</span><span class="st">Abrir</span></a><ul><li>1.4.1 Métricas; sobreajuste y subajuste; validación</li><li>1.4.2 Ajuste de hiperparámetros y curvas de aprendizaje</li></ul></li></ol></section><section class="unit" id="u2"><div class="uh"><p class="kick">Unidad 2</p><h2>Arquitecturas Profundas</h2><p>Redes convolucionales, transferencia de aprendizaje, embeddings, redes recurrentes y Transformer.</p></div><ol class="nbs"><li class="nb"><div><span class="num">2.1</span><span class="tt">Redes Neuronales Convolucionales</span><span class="st">En preparación</span></div><ul><li>2.1.1 Convolución, filtros, padding/stride y pooling</li><li>2.1.2 Arquitecturas CNN (LeNet, VGG, ResNet); tareas de visión</li></ul></li><li class="nb"><div><span class="num">2.2</span><span class="tt">Transferencia de Aprendizaje</span><span class="st">En preparación</span></div><ul><li>2.2.1 Modelos preentrenados y extracción de características</li><li>2.2.2 Fine-tuning y olvido catastrófico</li></ul></li><li class="nb"><div><span class="num">2.3</span><span class="tt">Embeddings y Redes Recurrentes</span><span class="st">En preparación</span></div><ul><li>2.3.1 Representación vectorial; Word2Vec y GloVe</li><li>2.3.2 RNN, LSTM, GRU y seq2seq</li></ul></li><li class="nb"><div><span class="num">2.4</span><span class="tt">Atención y Arquitectura Transformer</span><span class="st">En preparación</span></div><ul><li>2.4.1 Atención, self-attention, multi-head y codificación posicional</li><li>2.4.2 Transformer; BERT, GPT y ViT</li></ul></li></ol></section><section class="unit" id="u3"><div class="uh"><p class="kick">Unidad 3</p><h2>Modelos de Lenguaje de Gran Escala y Generativos</h2><p>LLM, autoencoders variacionales, redes generativas adversarias y modelos de difusión.</p></div><ol class="nbs"><li class="nb"><div><span class="num">3.1</span><span class="tt">Modelos de Lenguaje de Gran Escala (LLM)</span><span class="st">En preparación</span></div><ul><li>3.1.1 Tokenización, decoder-only, preentrenamiento y decodificación</li><li>3.1.2 SFT, LoRA/PEFT, prompting y RLHF</li></ul></li><li class="nb"><div><span class="num">3.2</span><span class="tt">Autoencoders y Autoencoders Variacionales</span><span class="st">En preparación</span></div><ul><li>3.2.1 Generativos vs. discriminativos; autoencoders</li><li>3.2.2 VAE: ELBO y truco de reparametrización</li></ul></li><li class="nb"><div><span class="num">3.3</span><span class="tt">Redes Generativas Adversarias</span><span class="st">En preparación</span></div><ul><li>3.3.1 Generador, discriminador y formulación minimax</li><li>3.3.2 DCGAN, GAN condicional y StyleGAN</li></ul></li><li class="nb"><div><span class="num">3.4</span><span class="tt">Modelos de Difusión y Aplicaciones</span><span class="st">En preparación</span></div><ul><li>3.4.1 DDPM: proceso directo e inverso; comparación de generativos</li><li>3.4.2 Datos sintéticos y detección de anomalías</li></ul></li></ol></section><section class="unit" id="u4"><div class="uh"><p class="kick">Unidad 4</p><h2>Aprendizaje por Refuerzo</h2><p>Procesos de decisión de Markov, métodos tabulares, DQN y métodos basados en política.</p></div><ol class="nbs"><li class="nb"><div><span class="num">4.1</span><span class="tt">Marco Formal del Aprendizaje por Refuerzo</span><span class="st">En preparación</span></div><ul><li>4.1.1 Agente, entorno, estado, acción y recompensa</li><li>4.1.2 Proceso de decisión de Markov</li><li>4.1.3 Funciones de valor y ecuación de Bellman</li></ul></li><li class="nb"><div><span class="num">4.2</span><span class="tt">Métodos Tabulares</span><span class="st">En preparación</span></div><ul><li>4.2.1 Exploración–explotación y ε-greedy</li><li>4.2.2 Q-Learning</li><li>4.2.3 SARSA; on-policy vs. off-policy</li></ul></li><li class="nb"><div><span class="num">4.3</span><span class="tt">Aprendizaje por Refuerzo Profundo</span><span class="st">En preparación</span></div><ul><li>4.3.1 Aproximación de funciones de valor con redes</li><li>4.3.2 Deep Q-Network (DQN)</li></ul></li><li class="nb"><div><span class="num">4.4</span><span class="tt">Métodos Basados en Política</span><span class="st">En preparación</span></div><ul><li>4.4.1 Gradiente de política y REINFORCE</li><li>4.4.2 Actor-Critic: baseline y ventaja</li></ul></li></ol></section>
+<section class="how">
+<div><h3>En clase</h3><p>Proyecta el cuaderno y mueve los controles mientras explicas. Cada figura responde al instante y funciona también en el teléfono.</p></div>
+<div><h3>En el laboratorio</h3><p>Cada cuaderno trae su notebook .ipynb con el mismo código y celdas vacías para los ejercicios. Se abre en Google Colab sin instalar nada.</p></div>
+<div><h3>Bibliografía base</h3><p>Goodfellow, Bengio y Courville (2016), <em>Deep Learning</em>; Géron (2022); Sutton y Barto (2018); Foster (2023); y <a href="https://d2l.ai">d2l.ai</a>.</p></div>
+</section>
+</main>
+<script>
+{
+const READY = ["1-1", "1-2", "1-3", "1-4"];
+const T = [["1.1","Fundamentos"],["1.2","Entrenamiento"],["1.3","Optimizar y regularizar"],["1.4","Evaluación y ajuste"],
+["2.1","Convolucionales"],["2.2","Transferencia"],["2.3","Embeddings y RNN"],["2.4","Atención y Transformer"],
+["3.1","LLM"],["3.2","Autoencoders y VAE"],["3.3","GAN"],["3.4","Difusión"],
+["4.1","Marco formal del RL"],["4.2","Métodos tabulares"],["4.3","RL profundo (DQN)"],["4.4","Gradiente de política"]];
+const U = ["Redes profundas","Arquitecturas","LLM y generativos","Refuerzo"];
+const box = document.getElementById('map'), svg = box.querySelector('svg');
+function draw() {
+  const W = box.clientWidth, H = box.clientHeight, narrow = W < 900;
+  const css = v => { const s = document.createElement('span'); s.style.color = `var(${v})`; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; };
+  const ink = css('--ink'), car = css('--car'), mute = css('--mute'), rule = css('--rule'), bg = css('--bg'), pru = css('--pru');
+  const top = narrow ? 34 : 44, colW = W / 4, x0 = c => colW * c + (narrow ? colW / 2 : 22), y = r => top + 26 + r * (H - top - 60) / 3;
+  let s = '';
+  for (let c = 0; c < 3; c++) for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
+    const on = READY.includes(`${c + 1}-${a + 1}`) && READY.includes(`${c + 2}-${b + 1}`);
+    s += `<line x1="${x0(c)}" y1="${y(a)}" x2="${x0(c + 1)}" y2="${y(b)}" stroke="${on ? car : rule}" stroke-width="${on ? 1.6 : 1}" opacity="${on ? .7 : 1}"/>`;
+  }
+  for (let c = 0; c < 4; c++) {
+    s += `<text x="${narrow ? x0(c) : x0(c) - 8}" y="${narrow ? 20 : 24}" font-size="${narrow ? 12 : 14}" font-weight="700" fill="${ink}" text-anchor="${narrow ? 'middle' : 'start'}">${narrow ? 'U' + (c + 1) : 'Unidad ' + (c + 1) + ' · ' + U[c]}</text>`;
+    for (let r = 0; r < 4; r++) {
+      const [n, t] = T[c * 4 + r], id = n.replace('.', '-'), on = READY.includes(id), R = narrow ? 15 : 19;
+      let g = `<circle cx="${x0(c)}" cy="${y(r)}" r="${R}" fill="${on ? car : bg}" stroke="${on ? car : mute}" stroke-width="2"/>`;
+      g += `<text x="${x0(c)}" y="${y(r) + 4.5}" text-anchor="middle" font-size="${narrow ? 11 : 13}" font-weight="700" fill="${on ? bg : mute}">${n}</text>`;
+      if (!narrow) g += `<text class="t" x="${x0(c) + R + 8}" y="${y(r) + 5}" font-size="14" font-weight="${on ? 600 : 400}" fill="${on ? ink : mute}" paint-order="stroke" stroke="${bg}" stroke-width="5" stroke-linejoin="round">${t}</text>`;
+      s += on ? `<a href="${id}.html" aria-label="Cuaderno ${n}: ${t}">${g}</a>` : `<g>${g}</g>`;
+    }
+  }
+  svg.innerHTML = s;
+}
+const ro = new ResizeObserver(draw); ro.observe(box);
+new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+}
+</script>
+</body>
+</html>

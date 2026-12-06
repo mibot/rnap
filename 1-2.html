@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2 Entrenamiento de Redes Neuronales</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/nb.css">
+
+</head>
+<body>
+<nav class="top"><a href="index.html">← Cuadernos del curso</a><span class="where">Unidad 1 · Redes Neuronales Profundas</span></nav>
+<main class="wrap">
+<header class="hero">
+<p class="kick">Cuaderno 1.2</p>
+<h1>Entrenamiento de Redes Neuronales</h1>
+<p class="lead">Las piezas con las que aprende una red: funciones de activación, funciones de pérdida, descenso del gradiente y la regla de la cadena aplicada sobre un grafo computacional.</p>
+<p class="meta"><span>Subtemas 1.2.1, 1.2.2</span><span>Tiempo sugerido: 2 sesiones de 2 horas</span><span>Código: NumPy y Keras</span></p>
+<div class="dl"><a class="btn" href="ipynb/1-2.ipynb" download="1_2 Entrenamiento de Redes Neuronales.ipynb">Descargar notebook (.ipynb)</a><a class="btn ghost" id="colab" data-nbfile="ipynb/1-2.ipynb" target="_blank" rel="noopener" hidden>Abrir en Colab</a><small>Incluye el código y los ejercicios para Colab o Jupyter.</small></div>
+</header>
+</main>
+<div class="tocbar"><div class="wrap"><ul class="toc"><li><a href="#s1">1.2.1 Funciones de activación y funciones de pérdida</a></li><li><a href="#s2">1.2.2 Descenso del gradiente y backpropagation</a></li><li><a href="#claves">Ideas clave</a></li><li><a href="#ejercicios">Ejercicios</a></li><li><a href="#refs">Referencias</a></li></ul></div></div>
+<main class="wrap">
+<section class="sec" id="s1">
+<h2><span class="n">1.2.1</span>Funciones de activación y funciones de pérdida</h2>
+<div class="read">
+<p>Entrenar una red es ajustar sus parámetros \(\theta\) para minimizar una <strong>función de pérdida</strong> \(\mathcal{L}(\theta)\) que mide qué tan lejos están las predicciones de los valores reales. Dos decisiones condicionan todo el entrenamiento: qué <strong>activación</strong> usa cada capa y qué <strong>pérdida</strong> se optimiza. Ambas se eligen pensando en sus derivadas, porque el aprendizaje avanza siguiendo el gradiente.</p>
+
+<h3>Activaciones más usadas</h3>
+<ul>
+<li><strong>Sigmoide</strong> \(\sigma(z)=1/(1+e^{-z})\): salida en \((0,1)\), útil como probabilidad. Su derivada \(\sigma(1-\sigma)\) vale como máximo \(0.25\), y es casi cero cuando \(|z|\) es grande (<em>saturación</em>).</li>
+<li><strong>tanh</strong>: salida en \((-1,1)\) y centrada en cero; derivada máxima 1, pero también satura.</li>
+<li><strong>ReLU</strong> \(\max(0,z)\): barata y sin saturación para \(z&gt;0\) (derivada 1). Si una neurona queda con \(z&lt;0\) para todos los datos, su gradiente es cero y deja de aprender («ReLU muerta»). <strong>Leaky ReLU</strong> usa una pendiente pequeña \(\alpha z\) para \(z&lt;0\).</li>
+<li><strong>Softmax</strong>: convierte un vector de puntuaciones (<em>logits</em>) en una distribución de probabilidad; se usa en la salida de los clasificadores multiclase.</li>
+</ul>
+<p>El problema del <strong>desvanecimiento del gradiente</strong> se ve con una cuenta: en backpropagation el gradiente que llega a la primera capa multiplica una derivada de activación por cada capa. Con sigmoides, ese factor es como máximo \(0.25^L\); con 10 capas, menos de \(10^{-6}\). Por eso las capas ocultas modernas usan ReLU o sus variantes.</p>
+</div>
+
+<figure class="fig" id="fa">
+<div class="fig-h"><b>Activaciones y sus derivadas</b><span>Mueve \(z\) para leer el valor y la pendiente</span></div>
+<div class="fig-b">
+<div class="stage"><svg id="a-svg" aria-label="Gráfico de la activación y su derivada"></svg></div>
+<div class="ctl">
+<label>Activación<select id="a-f"><option value="sig">Sigmoide</option><option value="tanh">tanh</option><option value="relu" selected>ReLU</option><option value="leaky">Leaky ReLU (α = 0.1)</option><option value="gelu">GELU</option></select></label>
+<label><span class="row"><span>\(z\)</span> <output for="a-z"></output></span><input type="range" id="a-z" min="-5" max="5" step="0.05" value="1"></label>
+<div class="readout full" id="a-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--ink)"></i>\(f(z)\)</span><span class="key"><i style="background:var(--car)"></i>\(f'(z)\)</span>La franja sombreada marca donde \(f'(z)&lt;0.05\): allí el gradiente prácticamente no pasa.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Softmax y entropía cruzada</h3>
+<p>Para \(K\) clases, la última capa produce logits \(z_1,\dots,z_K\) y softmax los convierte en probabilidades. La entropía cruzada con la clase correcta \(y\) es</p>
+$$p_k = \frac{e^{z_k/T}}{\sum_{j} e^{z_j/T}}, \qquad \mathcal{L} = -\log p_y, \qquad \frac{\partial \mathcal{L}}{\partial z_k} = p_k - \mathbb{1}[k=y] \quad (T=1).$$
+<p>El gradiente tiene una forma muy limpia: empuja hacia arriba el logit de la clase correcta y hacia abajo los demás, en proporción a la probabilidad que les asignó el modelo. La <strong>temperatura</strong> \(T\) no cambia el orden de las clases, pero sí cuán concentrada está la distribución; reaparece en el cuaderno 3.1 al generar texto con LLM.</p>
+</div>
+
+<figure class="fig" id="fb">
+<div class="fig-h"><b>Softmax en vivo</b><span>Cambia los logits de un clasificador de animales</span></div>
+<div class="fig-b">
+<div class="stage" style="min-height:0"><div id="b-bars" style="padding:18px 18px 8px"></div></div>
+<div class="ctl">
+<label><span class="row"><span>Logit \(z\) gato</span> <output for="b-z0"></output></span><input type="range" id="b-z0" min="-4" max="6" step="0.1" value="2.5"></label>
+<label><span class="row"><span>Logit \(z\) perro</span> <output for="b-z1"></output></span><input type="range" id="b-z1" min="-4" max="6" step="0.1" value="1.8"></label>
+<label><span class="row"><span>Logit \(z\) ave</span> <output for="b-z2"></output></span><input type="range" id="b-z2" min="-4" max="6" step="0.1" value="0.2"></label>
+<label><span class="row"><span>Logit \(z\) pez</span> <output for="b-z3"></output></span><input type="range" id="b-z3" min="-4" max="6" step="0.1" value="-1"></label>
+<label><span class="row"><span>Temperatura \(T\)</span> <output for="b-t"></output></span><input type="range" id="b-t" min="0.2" max="5" step="0.1" value="1"></label>
+<label>Clase correcta<select id="b-y"><option value="0">gato</option><option value="1" selected>perro</option><option value="2">ave</option><option value="3">pez</option></select></label>
+</div>
+</div>
+<figcaption class="cap">Las barras rojas son el gradiente \(p_k-\mathbb{1}[k=y]\) para \(T=1\): negativo en la clase correcta (su logit debe subir), positivo en las demás.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Funciones de pérdida</h3>
+<p>La pérdida se elige según la tarea, y casi siempre corresponde a maximizar la verosimilitud de un modelo probabilístico de los datos:</p>
+</div>
+<div class="scroll read">
+<table class="stack" style="border-collapse:collapse;width:100%;font-size:15px">
+<thead><tr style="text-align:left;border-bottom:2px solid var(--ink)"><th style="padding:8px">Tarea</th><th style="padding:8px">Salida</th><th style="padding:8px">Pérdida</th><th style="padding:8px">En Keras</th></tr></thead>
+<tbody>
+<tr style="border-bottom:1px solid var(--rule)"><td style="padding:8px">Regresión</td><td style="padding:8px">Lineal</td><td style="padding:8px">\(\frac1n\sum (y-\hat y)^2\) (ruido gaussiano)</td><td style="padding:8px"><code>"mse"</code></td></tr>
+<tr style="border-bottom:1px solid var(--rule)"><td style="padding:8px">Clasificación binaria</td><td style="padding:8px">Sigmoide</td><td style="padding:8px">\(-[y\log\hat p+(1-y)\log(1-\hat p)]\) (Bernoulli)</td><td style="padding:8px"><code>"binary_crossentropy"</code></td></tr>
+<tr style="border-bottom:1px solid var(--rule)"><td style="padding:8px">Multiclase</td><td style="padding:8px">Softmax o logits</td><td style="padding:8px">\(-\log p_y\) (categórica)</td><td style="padding:8px"><code>SparseCategoricalCrossentropy(from_logits=True)</code></td></tr>
+</tbody></table>
+</div>
+<div class="read">
+<p>¿Por qué no usar MSE con una salida sigmoide en clasificación? La figura siguiente lo responde. Con \(\hat p=\sigma(z)\), los gradientes respecto del logit son</p>
+$$\frac{\partial\,\mathrm{BCE}}{\partial z} = \hat p - y, \qquad \frac{\partial\,\mathrm{MSE}}{\partial z} = 2(\hat p - y)\,\hat p\,(1-\hat p).$$
+<p>Cuando el modelo se equivoca con mucha seguridad (\(y=1\), \(\hat p\approx 0\)), el factor \(\hat p(1-\hat p)\) anula el gradiente de MSE justo cuando más falta hace corregir. La entropía cruzada no tiene ese problema.</p>
+</div>
+
+<figure class="fig" id="fc">
+<div class="fig-h"><b>MSE frente a entropía cruzada</b><span>Ejemplo con etiqueta real \(y=1\)</span></div>
+<div class="fig-b">
+<div class="stage"><svg id="c-svg" aria-label="Pérdida o gradiente en función de la probabilidad predicha"></svg></div>
+<div class="ctl">
+<label>Mostrar<select id="c-m"><option value="L">Pérdida</option><option value="G" selected>|Gradiente respecto de z|</option></select></label>
+<label><span class="row"><span>Probabilidad predicha \(\hat p\)</span> <output for="c-p"></output></span><input type="range" id="c-p" min="0.01" max="0.99" step="0.01" value="0.05"></label>
+<div class="readout full" id="c-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--car)"></i>Entropía cruzada binaria</span><span class="key"><i style="background:var(--pru)"></i>Error cuadrático</span>Con \(\hat p\) cerca de 0 el modelo está muy equivocado: compara la altura de las dos curvas de gradiente.</figcaption>
+</figure>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy"><code class="language-python">import numpy as np
+
+def sigmoide(z):   return 1 / (1 + np.exp(-z))
+def d_sigmoide(z): s = sigmoide(z); return s * (1 - s)          # máximo 0.25 en z = 0
+def d_tanh(z):     return 1 - np.tanh(z) ** 2                    # máximo 1 en z = 0
+def relu(z):       return np.maximum(0, z)
+def d_relu(z):     return (z &gt; 0).astype(float)                  # 0 o 1
+def leaky_relu(z, alfa=0.01):   return np.where(z &gt; 0, z, alfa * z)
+
+def softmax(z):
+    z = z - z.max(axis=-1, keepdims=True)     # estabilidad numérica: no cambia el resultado
+    e = np.exp(z)
+    return e / e.sum(axis=-1, keepdims=True)
+
+z = np.array([-4.0, -1.0, 0.0, 1.0, 4.0])
+print(&quot;σ(z)   &quot;, np.round(sigmoide(z), 3))
+print(&quot;σ&#x27;(z)  &quot;, np.round(d_sigmoide(z), 3))
+print(&quot;tanh&#x27;(z)&quot;, np.round(d_tanh(z), 3))
+print(&quot;ReLU&#x27;(z)&quot;, d_relu(z))
+print(&quot;softmax([2, 1, 0.1]) =&quot;, np.round(softmax(np.array([2.0, 1.0, 0.1])), 3))
+print(&quot;softmax([1000, 999]) =&quot;, softmax(np.array([1000.0, 999.0])))   # sin restar el máximo daría nan</code></pre><pre data-tab="Keras"><code class="language-python">import numpy as np
+import keras
+
+z = np.array([-4.0, -1.0, 0.0, 1.0, 4.0], dtype=&quot;float32&quot;)
+for nombre in [&quot;sigmoid&quot;, &quot;tanh&quot;, &quot;relu&quot;, &quot;gelu&quot;]:
+    f = keras.activations.get(nombre)
+    print(f&quot;{nombre:8s}&quot;, np.round(keras.ops.convert_to_numpy(f(z)), 3))
+print(&quot;softmax &quot;, np.round(keras.ops.convert_to_numpy(keras.ops.softmax(np.array([2.0, 1.0, 0.1]))), 3))</code></pre><pre data-tab="Gráfico"><code class="language-python">import matplotlib.pyplot as plt
+
+zz = np.linspace(-5, 5, 400)
+fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
+for f, nombre in [(sigmoide, &quot;sigmoide&quot;), (np.tanh, &quot;tanh&quot;), (relu, &quot;ReLU&quot;)]:
+    ax[0].plot(zz, f(zz), label=nombre)
+for f, nombre in [(d_sigmoide, &quot;sigmoide&#x27;&quot;), (d_tanh, &quot;tanh&#x27;&quot;), (d_relu, &quot;ReLU&#x27;&quot;)]:
+    ax[1].plot(zz, f(zz), label=nombre)
+ax[0].set_title(&quot;Activaciones&quot;); ax[1].set_title(&quot;Derivadas&quot;)
+for a in ax: a.grid(alpha=.3); a.legend()
+plt.show()</code></pre></div>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy"><code class="language-python">import numpy as np
+
+def mse(y, y_hat):
+    return np.mean((y - y_hat) ** 2)
+
+def bce(y, p, eps=1e-7):
+    p = np.clip(p, eps, 1 - eps)              # evita log(0)
+    return -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))
+
+def ce_desde_logits(y_idx, logits):
+    &quot;&quot;&quot;Entropía cruzada multiclase estable: -z_y + log Σ exp(z_j).&quot;&quot;&quot;
+    m = logits.max(axis=1, keepdims=True)
+    lse = m.ravel() + np.log(np.exp(logits - m).sum(axis=1))
+    return np.mean(lse - logits[np.arange(len(y_idx)), y_idx])
+
+y = np.array([1.0, 0.0, 1.0]); p = np.array([0.9, 0.2, 0.6])
+print(&quot;MSE :&quot;, round(mse(y, p), 4))
+print(&quot;BCE :&quot;, round(bce(y, p), 4))
+logits = np.array([[2.0, 0.5, -1.0], [0.1, 0.2, 3.0]])
+print(&quot;CE  :&quot;, round(ce_desde_logits(np.array([0, 2]), logits), 4))</code></pre><pre data-tab="Keras"><code class="language-python">import numpy as np
+import keras
+
+y = np.array([1.0, 0.0, 1.0]); p = np.array([0.9, 0.2, 0.6])
+print(&quot;MSE :&quot;, float(keras.losses.MeanSquaredError()(y, p)))
+print(&quot;BCE :&quot;, float(keras.losses.BinaryCrossentropy()(y, p)))
+logits = np.array([[2.0, 0.5, -1.0], [0.1, 0.2, 3.0]])
+# Etiquetas como enteros y la capa final SIN softmax: from_logits=True es más estable
+ce = keras.losses.SparseCategoricalCrossentropy(from_logits=True)
+print(&quot;CE  :&quot;, float(ce(np.array([0, 2]), logits)))</code></pre></div>
+</section>
+
+<section class="sec" id="s2">
+<h2><span class="n">1.2.2</span>Descenso del gradiente y backpropagation</h2>
+<div class="read">
+<p>El <strong>gradiente</strong> \(\nabla_\theta\mathcal{L}\) apunta en la dirección de mayor crecimiento de la pérdida. El descenso del gradiente da pasos en la dirección opuesta:</p>
+$$\theta_{t+1} = \theta_t - \eta\,\nabla_\theta\mathcal{L}(\theta_t).$$
+<p>La <strong>tasa de aprendizaje</strong> \(\eta\) decide el tamaño del paso. Si es pequeña, el avance es lento; si es grande, el método oscila o diverge. Para \(\mathcal{L}(w)=(w-2)^2\) la actualización es \(w_{t+1}-2=(1-2\eta)(w_t-2)\): converge sin oscilar si \(\eta&lt;0.5\), oscilando si \(0.5&lt;\eta&lt;1\), y diverge si \(\eta&gt;1\).</p>
+<p>En la práctica el gradiente se estima con un <strong>mini-lote</strong> de \(B\) ejemplos en lugar de todo el conjunto: cada actualización es una <em>iteración</em> y recorrer todos los datos una vez es una <em>época</em>. Con \(B=1\) se habla de descenso estocástico; con todo el conjunto, de descenso por lotes.</p>
+</div>
+
+<figure class="fig" id="fd">
+<div class="fig-h"><b>Descenso del gradiente en una dimensión</b><span>Cada punto es una iteración</span></div>
+<div class="fig-b">
+<div class="stage"><svg id="d-svg" aria-label="Trayectoria del descenso del gradiente sobre la curva de pérdida"></svg></div>
+<div class="ctl">
+<label>Función de pérdida<select id="d-f"><option value="q">Cuadrática (w − 2)²</option><option value="n">No convexa, con dos mínimos</option></select></label>
+<label><span class="row"><span>Tasa de aprendizaje \(\eta\)</span> <output for="d-eta"></output></span><input type="range" id="d-eta" min="0.01" max="1.2" step="0.01" value="0.15"></label>
+<label><span class="row"><span>Punto inicial \(w_0\)</span> <output for="d-w0"></output></span><input type="range" id="d-w0" min="-3.5" max="3.5" step="0.1" value="-1.5"></label>
+<div class="btns full"><button type="button" id="d-s1">Paso</button><button type="button" id="d-s10">10 pasos</button><button type="button" class="ghost" id="d-r">Reiniciar</button></div>
+<div class="readout full" id="d-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap">En la cuadrática prueba \(\eta=0.3\), \(0.8\) y \(1.05\). En la no convexa, el mínimo al que se llega depende del punto inicial y de \(\eta\).</figcaption>
+</figure>
+
+<div class="read">
+<h3>Backpropagation sobre un grafo computacional</h3>
+<p>Una red es una composición de operaciones simples. Si se dibuja cada operación como un nodo, se obtiene un <strong>grafo computacional</strong>. La regla de la cadena dice que la derivada de la pérdida respecto de un nodo es la derivada respecto de su salida multiplicada por su <strong>derivada local</strong>. <em>Backpropagation</em> recorre el grafo de la pérdida hacia las entradas reutilizando esos productos, así que calcula todas las derivadas parciales con un costo comparable al de una pasada hacia adelante. Es la diferenciación automática en modo inverso.</p>
+<p>En el ejemplo de la figura, \(\mathcal{L}=(\sigma(wx+b)-y)^2\), y la cadena completa es</p>
+$$\frac{\partial\mathcal{L}}{\partial w} = \underbrace{2(a-y)}_{\partial\mathcal{L}/\partial a}\cdot\underbrace{a(1-a)}_{\partial a/\partial z}\cdot\underbrace{x}_{\partial z/\partial w}.$$
+</div>
+
+<figure class="fig" id="fe">
+<div class="fig-h"><b>Pasada hacia adelante y hacia atrás</b><span>Valores en tinta; gradientes \(\partial\mathcal{L}/\partial\,\cdot\) en carmín</span></div>
+<div class="fig-b">
+<div class="stage tall"><svg id="e-svg" aria-label="Grafo computacional con valores y gradientes"></svg></div>
+<div class="ctl">
+<label><span class="row"><span>Entrada \(x\)</span> <output for="e-x"></output></span><input type="range" id="e-x" min="-3" max="3" step="0.1" value="1.5"></label>
+<label><span class="row"><span>Peso \(w\)</span> <output for="e-w"></output></span><input type="range" id="e-w" min="-3" max="3" step="0.1" value="0.8"></label>
+<label><span class="row"><span>Sesgo \(b\)</span> <output for="e-b"></output></span><input type="range" id="e-b" min="-3" max="3" step="0.1" value="-0.3"></label>
+<label><span class="row"><span>Objetivo \(y\)</span> <output for="e-y"></output></span><input type="range" id="e-y" min="0" max="1" step="0.05" value="1"></label>
+<label class="chk"><input type="checkbox" id="e-back" checked> Mostrar la pasada hacia atrás</label>
+<div class="readout full" id="e-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap">Cada flecha hacia atrás multiplica el gradiente que llega por la derivada local del nodo. La comprobación numérica usa diferencias finitas centradas con \(h=10^{-5}\).</figcaption>
+</figure>
+
+<div class="read">
+<h3>Forma matricial para una capa densa</h3>
+<p>Para una capa \(\mathbf{z}^{(l)} = W^{(l)}\mathbf{a}^{(l-1)}+\mathbf{b}^{(l)}\), \(\mathbf{a}^{(l)}=\phi(\mathbf{z}^{(l)})\), y llamando \(\boldsymbol\delta^{(l)}=\partial\mathcal{L}/\partial\mathbf{z}^{(l)}\):</p>
+$$\boldsymbol\delta^{(l)} = \left(W^{(l+1)\top}\boldsymbol\delta^{(l+1)}\right)\odot\phi'(\mathbf{z}^{(l)}), \qquad \frac{\partial\mathcal{L}}{\partial W^{(l)}} = \boldsymbol\delta^{(l)}\,\mathbf{a}^{(l-1)\top}, \qquad \frac{\partial\mathcal{L}}{\partial \mathbf{b}^{(l)}} = \boldsymbol\delta^{(l)}.$$
+<p>Antes de confiar en un gradiente escrito a mano conviene compararlo con una <strong>diferencia finita centrada</strong> \(\frac{\mathcal{L}(\theta+h)-\mathcal{L}(\theta-h)}{2h}\); un error relativo menor que \(10^{-6}\) indica que la implementación es correcta. En TensorFlow, <code>tf.GradientTape</code> graba el grafo y aplica backpropagation automáticamente; <code>model.fit</code> hace exactamente ese bucle.</p>
+</div>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy"><code class="language-python">import numpy as np
+
+L  = lambda w: (w - 2) ** 2          # pérdida de juguete con mínimo en w = 2
+dL = lambda w: 2 * (w - 2)
+
+for eta in [0.1, 0.6, 0.95, 1.05]:
+    w = -1.0
+    tray = [w]
+    for _ in range(12):
+        w = w - eta * dL(w)          # θ ← θ − η ∇L(θ)
+        tray.append(w)
+    print(f&quot;η = {eta:4.2f}:&quot;, &quot; &quot;.join(f&quot;{v:6.2f}&quot; for v in tray[:8]), &quot;...&quot;, f&quot;L = {L(w):.2e}&quot;)</code></pre></div>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy"><code class="language-python">import numpy as np
+
+def forward(w, b, x, y):
+    u = w * x            # nodo ×
+    z = u + b            # nodo +
+    a = 1 / (1 + np.exp(-z))   # nodo σ
+    e = a - y            # nodo −
+    L = e ** 2           # nodo ²
+    return L, (u, z, a, e)
+
+def backward(w, b, x, y):
+    L, (u, z, a, e) = forward(w, b, x, y)
+    dL_de = 2 * e                    # derivada local de e²
+    dL_da = dL_de * 1                # e = a − y
+    dL_dz = dL_da * a * (1 - a)      # σ&#x27;(z) = a(1 − a)
+    dL_db = dL_dz * 1                # z = u + b
+    dL_du = dL_dz * 1
+    dL_dw = dL_du * x                # u = w·x
+    return L, dL_dw, dL_db
+
+w, b, x, y = 0.8, -0.3, 1.5, 1.0
+L, gw, gb = backward(w, b, x, y)
+print(f&quot;L = {L:.5f}   ∂L/∂w = {gw:.6f}   ∂L/∂b = {gb:.6f}&quot;)
+
+# Verificación con diferencias finitas centradas
+h = 1e-5
+num_w = (forward(w + h, b, x, y)[0] - forward(w - h, b, x, y)[0]) / (2 * h)
+num_b = (forward(w, b + h, x, y)[0] - forward(w, b - h, x, y)[0]) / (2 * h)
+print(f&quot;numérico:          ∂L/∂w = {num_w:.6f}   ∂L/∂b = {num_b:.6f}&quot;)</code></pre><pre data-tab="NumPy (red)"><code class="language-python">import numpy as np
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(5, 3)); Y = rng.normal(size=(5, 1))
+W1, b1 = rng.normal(size=(3, 4)), np.zeros(4)
+W2, b2 = rng.normal(size=(4, 1)), np.zeros(1)
+
+def perdida(W1, b1, W2, b2):
+    H = np.tanh(X @ W1 + b1)
+    return np.mean((H @ W2 + b2 - Y) ** 2)
+
+# backprop en forma matricial
+Z1 = X @ W1 + b1; H = np.tanh(Z1); Yh = H @ W2 + b2
+d2 = 2 * (Yh - Y) / len(X)                 # δ de la capa de salida
+gW2, gb2 = H.T @ d2, d2.sum(0)
+d1 = (d2 @ W2.T) * (1 - H ** 2)            # δ¹ = (δ² W²ᵀ) ⊙ φ&#x27;(z¹)
+gW1, gb1 = X.T @ d1, d1.sum(0)
+
+# comprobación numérica de una entrada de W1
+h, i, j = 1e-6, 1, 2
+Wp, Wm = W1.copy(), W1.copy(); Wp[i, j] += h; Wm[i, j] -= h
+num = (perdida(Wp, b1, W2, b2) - perdida(Wm, b1, W2, b2)) / (2 * h)
+print(f&quot;backprop {gW1[i, j]:.8f}   numérico {num:.8f}   error relativo {abs(num - gW1[i, j]) / abs(num):.1e}&quot;)</code></pre><pre data-tab="Keras / TensorFlow"><code class="language-python">import tensorflow as tf
+
+w = tf.Variable(0.8); b = tf.Variable(-0.3)
+x, y = 1.5, 1.0
+with tf.GradientTape() as cinta:           # la cinta graba el grafo computacional
+    a = tf.sigmoid(w * x + b)
+    L = (a - y) ** 2
+gw, gb = cinta.gradient(L, [w, b])         # diferenciación automática en modo inverso
+print(f&quot;L = {float(L):.5f}   ∂L/∂w = {float(gw):.6f}   ∂L/∂b = {float(gb):.6f}&quot;)</code></pre><pre data-tab="Bucle con Keras"><code class="language-python">import numpy as np
+import tensorflow as tf
+import keras
+from keras import layers
+
+keras.utils.set_random_seed(0)
+X = np.random.uniform(-1, 1, (256, 1)).astype(&quot;float32&quot;)
+Y = np.sin(3 * X) + 0.1 * np.random.normal(size=X.shape).astype(&quot;float32&quot;)
+
+modelo = keras.Sequential([keras.Input(shape=(1,)), layers.Dense(32, activation=&quot;tanh&quot;), layers.Dense(1)])
+opt = keras.optimizers.SGD(learning_rate=0.5)
+mse = keras.losses.MeanSquaredError()
+
+for epoca in range(301):                   # lo mismo que model.fit, escrito a mano
+    with tf.GradientTape() as cinta:
+        perdida = mse(Y, modelo(X, training=True))
+    grads = cinta.gradient(perdida, modelo.trainable_variables)
+    opt.apply_gradients(zip(grads, modelo.trainable_variables))
+    if epoca % 50 == 0:
+        print(f&quot;época {epoca:3d}   MSE {float(perdida):.4f}&quot;)</code></pre></div>
+</section>
+
+<section class="sec" id="claves">
+<h2>Ideas clave</h2>
+<div class="take read"><ul>
+<li>Las activaciones se eligen por su derivada: sigmoide y tanh saturan; ReLU deja pasar el gradiente para \(z&gt;0\).</li>
+<li>Salida y pérdida van en pareja: lineal con MSE, sigmoide con entropía cruzada binaria, softmax con entropía cruzada categórica.</li>
+<li>Con softmax y entropía cruzada, el gradiente respecto de los logits es \(\mathbf{p}-\mathbf{y}\).</li>
+<li>La tasa de aprendizaje controla la estabilidad del descenso del gradiente: demasiado grande produce oscilación o divergencia.</li>
+<li>Backpropagation es la regla de la cadena aplicada en orden inverso sobre el grafo computacional; se verifica con diferencias finitas.</li>
+</ul></div>
+</section>
+
+<section class="sec" id="ejercicios">
+<h2>Ejercicios</h2>
+<ol class="ex read">
+<li>Demuestra que \(\sigma'(z)=\sigma(z)(1-\sigma(z))\) y que su valor máximo es \(1/4\). ¿Cuánto vale \(\tanh'(0)\)?<span class="lvl">Básico</span></li>
+<li>Muestra que softmax no cambia si se suma la misma constante a todos los logits, y explica por qué eso permite restar \(\max_k z_k\) para evitar desbordamientos.<span class="lvl">Básico</span></li>
+<li>Deriva \(\partial\mathcal{L}/\partial z_k = p_k-\mathbb{1}[k=y]\) para la entropía cruzada con softmax. Verifica el resultado con diferencias finitas en NumPy.<span class="lvl">Intermedio</span>
+<details class="sol"><summary>Pista</summary><p>Escribe \(\mathcal{L}=-z_y+\log\sum_j e^{z_j}\) antes de derivar.</p></details></li>
+<li>Para \(\mathcal{L}(w)=\frac{c}{2}(w-w^*)^2\), encuentra el rango de \(\eta\) que garantiza convergencia en función de la curvatura \(c\). Comprueba tu respuesta con el interactivo de descenso del gradiente.<span class="lvl">Intermedio</span></li>
+<li>Agrega una capa oculta más a <code>bp_red</code> (red 3-4-4-1) y verifica todos los gradientes de \(W^{(1)}\) con diferencias finitas.<span class="lvl">Avanzado</span></li>
+<li>Reescribe el bucle con <code>GradientTape</code> para usar mini-lotes de 32 ejemplos y compara la curva de pérdida por época con la del lote completo.<span class="lvl">Avanzado</span></li>
+</ol>
+</section>
+
+<section class="sec" id="refs">
+<h2>Referencias</h2>
+<ul class="refs read">
+<li>Goodfellow, I., Bengio, Y. y Courville, A. (2016). <em>Deep Learning</em>. MIT Press. Secciones 6.2–6.5 y 4.3.</li>
+<li>Géron, A. (2022). <em>Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow</em> (3.ª ed.). Capítulos 10 y 12.</li>
+<li>Zhang, A. et al. (2023). <em>Dive into Deep Learning</em>, secciones 5.1–5.3 y 2.5. <a href="https://d2l.ai">d2l.ai</a></li>
+<li>Rumelhart, D. E., Hinton, G. E. y Williams, R. J. (1986). Learning representations by back-propagating errors. <em>Nature</em>, 323, 533–536.</li>
+</ul>
+</section>
+<footer class="foot"><a href="1-1.html">← 1.1 Fundamentos de Redes Neuronales</a><a href="1-3.html">1.3 Optimización y Regularización →</a></footer></main>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="vendor/highlight.min.js"></script>
+<script src="assets/nb.js"></script>
+<script>
+{
+const { live, range, col, plot, fx, Phi } = NB;
+const $ = id => document.getElementById(id);
+
+/* ---------- A. Activaciones ---------- */
+{
+  const svg = $('a-svg');
+  const sg = z => 1 / (1 + Math.exp(-z));
+  const F = {
+    sig: [sg, z => sg(z) * (1 - sg(z)), 'σ(z)'],
+    tanh: [Math.tanh, z => 1 - Math.tanh(z) ** 2, 'tanh(z)'],
+    relu: [z => Math.max(0, z), z => z > 0 ? 1 : 0, 'ReLU(z)'],
+    leaky: [z => z > 0 ? z : 0.1 * z, z => z > 0 ? 1 : 0.1, 'LeakyReLU(z)'],
+    gelu: [z => z * Phi(z), z => Phi(z) + z * Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI), 'GELU(z)']
+  };
+  const zv = range('a-z', v => fx(v, 2), () => draw());
+  $('a-f').addEventListener('change', () => draw());
+  function draw() {
+    const [f, d, nm] = F[$('a-f').value], xs = Array.from({ length: 401 }, (_, i) => -5 + i * 0.025);
+    const yr = ['relu', 'leaky', 'gelu'].includes($('a-f').value) ? [-1.2, 5] : [-1.2, 1.2];
+    const r = plot(svg, { x: [-5, 5], y: yr, xl: 'z', series: [{ pts: xs.map(x => [x, d(x)]), color: col('--car'), dash: '6 4' }, { pts: xs.map(x => [x, f(x)]), color: col('--ink'), w: 2.6 }],
+      dots: [{ x: zv(), y: f(zv()), color: col('--ink') }, { x: zv(), y: d(zv()), color: col('--car') }], hlines: [{ y: 0, color: col('--mute', .6), dash: '2 0' }] });
+    // franjas donde la derivada es casi cero
+    let s = '', start = null;
+    for (const x of xs.concat([5.01])) { const low = x <= 5 && Math.abs(d(x)) < 0.05; if (low && start == null) start = x; if (!low && start != null) { s += `<rect x="${r.sx(start)}" y="${r.m.t}" width="${r.sx(x) - r.sx(start)}" height="${r.H - r.m.t - r.m.b}" fill="${col('--mute', .12)}"/>`; start = null; } }
+    svg.insertAdjacentHTML('afterbegin', s);
+    const z = zv();
+    $('a-out').innerHTML = `${nm.replace('(z)', '')}(${fx(z)}) = <b>${fx(f(z), 3)}</b><br>Derivada: <b>${fx(d(z), 3)}</b>` +
+      (Math.abs(d(z)) < 0.05 ? '<br>Zona de saturación: el gradiente casi no pasa.' : '');
+  }
+  live($('fa').querySelector('.stage'), draw);
+}
+
+/* ---------- B. Softmax ---------- */
+{
+  const names = ['gato', 'perro', 'ave', 'pez'];
+  const z = [0, 1, 2, 3].map(i => range('b-z' + i, v => fx(v, 1), () => draw()));
+  const T = range('b-t', v => fx(v, 1), () => draw());
+  $('b-y').addEventListener('change', () => draw());
+  function sm(v, t) { const m = Math.max(...v), e = v.map(x => Math.exp((x - m) / t)), s = e.reduce((a, b) => a + b); return e.map(x => x / s); }
+  function draw() {
+    const v = z.map(f => f()), p = sm(v, T()), p1 = sm(v, 1), y = +$('b-y').value;
+    let h = '';
+    p.forEach((q, k) => {
+      const g = p1[k] - (k === y ? 1 : 0);
+      h += `<div style="display:grid;grid-template-columns:62px minmax(0,1fr) 58px;gap:10px;align-items:center;margin:0 0 6px">
+        <span style="font-weight:${k === y ? 700 : 400}">${names[k]}${k === y ? ' ✓' : ''}</span>
+        <span style="background:var(--soft);border-radius:4px;height:26px;position:relative;overflow:hidden"><span style="position:absolute;inset:0 auto 0 0;width:${(q * 100).toFixed(2)}%;background:${k === y ? 'var(--pru)' : 'var(--mute)'};opacity:${k === y ? 1 : .55}"></span></span>
+        <b style="text-align:right;font-variant-numeric:tabular-nums">${(q * 100).toFixed(1)}%</b></div>
+        <div style="display:grid;grid-template-columns:62px minmax(0,1fr) 58px;gap:10px;align-items:center;margin:0 0 14px;font-size:13px;color:var(--mute)">
+        <span>gradiente</span><span style="position:relative;height:10px;border-left:1px solid var(--rule)"><span style="position:absolute;top:0;bottom:0;left:50%;border-left:1px solid var(--mute)"></span><span style="position:absolute;top:0;bottom:0;background:var(--car);${g >= 0 ? `left:50%;width:${(g * 50).toFixed(2)}%` : `right:50%;width:${(-g * 50).toFixed(2)}%`}"></span></span>
+        <span style="text-align:right;font-variant-numeric:tabular-nums">${fx(g, 2)}</span></div>`;
+    });
+    const L = -Math.log(Math.max(p1[y], 1e-12));
+    h += `<div class="readout" style="margin-top:4px">Pérdida (T = 1): −log p<sub>${names[y]}</sub> = <b>${fx(L, 3)}</b> · Predicción: <b>${names[p.indexOf(Math.max(...p))]}</b></div>`;
+    $('b-bars').innerHTML = h;
+  }
+  draw();
+}
+
+/* ---------- C. MSE frente a entropía cruzada ---------- */
+{
+  const svg = $('c-svg'), pv = range('c-p', v => fx(v, 2), () => draw());
+  $('c-m').addEventListener('change', () => draw());
+  const bce = p => -Math.log(p), mse = p => (1 - p) ** 2, gb = p => Math.abs(p - 1), gm = p => Math.abs(2 * (p - 1) * p * (1 - p));
+  function draw() {
+    const G = $('c-m').value === 'G', xs = Array.from({ length: 197 }, (_, i) => 0.01 + i * 0.005), p = pv();
+    const a = G ? gb : bce, b = G ? gm : mse;
+    plot(svg, { x: [0, 1], y: [0, G ? 1.1 : 4.6], xl: 'probabilidad predicha p̂ (etiqueta real y = 1)',
+      series: [{ pts: xs.map(x => [x, b(x)]), color: col('--pru') }, { pts: xs.map(x => [x, a(x)]), color: col('--car') }],
+      dots: [{ x: p, y: a(p), color: col('--car') }, { x: p, y: b(p), color: col('--pru') }], vlines: [{ x: p }] });
+    $('c-out').innerHTML = `Entropía cruzada: pérdida <b>${fx(bce(p), 3)}</b>, |∂/∂z| <b>${fx(gb(p), 3)}</b><br>Error cuadrático: pérdida <b>${fx(mse(p), 3)}</b>, |∂/∂z| <b>${fx(gm(p), 3)}</b>` +
+      (p < 0.15 ? '<br>El modelo se equivoca con seguridad y el gradiente del MSE casi desaparece.' : '');
+  }
+  live($('fc').querySelector('.stage'), draw);
+}
+
+/* ---------- D. Descenso del gradiente 1D ---------- */
+{
+  const svg = $('d-svg');
+  const FN = {
+    q: { L: w => (w - 2) ** 2, d: w => 2 * (w - 2), x: [-2, 6], y: [0, 16] },
+    n: { L: w => 0.05 * w ** 4 - 0.5 * w * w + 0.3 * w + 2, d: w => 0.2 * w ** 3 - w + 0.3, x: [-4, 4], y: [0, 6] }
+  };
+  const eta = range('d-eta', v => fx(v, 2), () => reset()), w0 = range('d-w0', v => fx(v, 1), () => reset());
+  let path = [];
+  const fn = () => FN[$('d-f').value];
+  function reset() { path = [w0()]; draw(); }
+  function step(n) { const f = fn(); for (let i = 0; i < n; i++) { const w = path[path.length - 1]; if (!isFinite(w) || Math.abs(w) > 1e6) break; path.push(w - eta() * f.d(w)); } draw(); }
+  function draw() {
+    const f = fn(), xs = Array.from({ length: 300 }, (_, i) => f.x[0] + i * (f.x[1] - f.x[0]) / 299);
+    const vis = path.filter(w => isFinite(w));
+    const r = plot(svg, { x: f.x, y: f.y, xl: 'w', series: [{ pts: xs.map(x => [x, f.L(x)]), color: col('--ink'), w: 2.6 }] });
+    let s = '', prev = null; const car = col('--car');
+    vis.forEach((w, i) => {
+      const X = r.sx(w), Y = r.sy(Math.min(f.L(w), f.y[1] * 1.5));
+      if (prev) s += `<line x1="${prev[0]}" y1="${prev[1]}" x2="${X}" y2="${Y}" stroke="${car}" stroke-width="1.5" opacity=".7"/>`;
+      prev = [X, Y];
+    });
+    vis.forEach((w, i) => { const X = r.sx(w), Y = r.sy(Math.min(f.L(w), f.y[1] * 1.5)); if (X > r.m.l - 2 && X < r.W - r.m.r + 2) s += `<circle cx="${X}" cy="${Y}" r="${i === vis.length - 1 ? 6 : 4}" fill="${i === vis.length - 1 ? car : col('--bg')}" stroke="${car}" stroke-width="2"/>`; });
+    svg.insertAdjacentHTML('beforeend', s);
+    const w = path[path.length - 1], out = !isFinite(w) || w < f.x[0] || w > f.x[1];
+    $('d-out').innerHTML = `Iteración ${path.length - 1}<br>w = <b>${isFinite(w) ? fx(w, 3) : '∞'}</b> · L(w) = <b>${isFinite(w) ? fx(f.L(w), 3) : '∞'}</b><br>L′(w) = ${isFinite(w) ? fx(f.d(w), 3) : '—'}` + (out ? '<br><b>Se salió de la gráfica: diverge.</b>' : '');
+  }
+  $('d-s1').addEventListener('click', () => step(1)); $('d-s10').addEventListener('click', () => step(10));
+  $('d-r').addEventListener('click', reset); $('d-f').addEventListener('change', reset);
+  path = [w0()]; live($('fd').querySelector('.stage'), draw);
+}
+
+/* ---------- E. Grafo computacional ---------- */
+{
+  const svg = $('e-svg');
+  const xv = range('e-x', v => fx(v, 1), () => draw()), wv = range('e-w', v => fx(v, 1), () => draw()), bv = range('e-b', v => fx(v, 1), () => draw()), yv = range('e-y', v => fx(v, 2), () => draw());
+  $('e-back').addEventListener('change', () => draw());
+  const fwd = (w, b, x, y) => { const u = w * x, z = u + b, a = 1 / (1 + Math.exp(-z)), e = a - y; return { u, z, a, e, L: e * e }; };
+  function draw() {
+    const x = xv(), w = wv(), b = bv(), y = yv(), back = $('e-back').checked, v = fwd(w, b, x, y);
+    const gL = 1, ge = 2 * v.e, ga = ge, gz = ga * v.a * (1 - v.a), gu = gz, gb = gz, gw = gu * x, gx = gu * w, gy = -ge;
+    const W = svg.clientWidth, H = svg.clientHeight, narrow = W < 600;
+    // nodos de operación en cadena e insumos
+    const ops = [['×', 'u = w·x', v.u, gu], ['+', 'z = u + b', v.z, gz], ['σ', 'a = σ(z)', v.a, ga], ['−', 'e = a − y', v.e, ge], ['²', 'L = e²', v.L, gL]];
+    const P = i => narrow ? [W * 0.62, 40 + i * (H - 80) / 4] : [60 + i * (W - 120) / 4, H * 0.62];
+    const ins = [['x', x, gx, 0], ['w', w, gw, 0], ['b', b, gb, 1], ['y', y, gy, 3]];
+    const IP = (k, i) => { const [px, py] = P(i), off = k === 0 ? -1 : k === 1 ? 1 : 0; return narrow ? [W * 0.17, py + off * 30] : [px + off * 34, H * 0.2]; };
+    const ink = col('--ink'), car = col('--car'), mute = col('--mute'), bg = col('--bg'), soft = col('--soft'), rule = col('--rule');
+    let s = `<defs><marker id="ea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${mute}"/></marker></defs>`;
+    for (let i = 0; i < 4; i++) { const [a1, b1] = P(i), [a2, b2] = P(i + 1); s += narrow ? `<line x1="${a1}" y1="${b1 + 24}" x2="${a2}" y2="${b2 - 26}" stroke="${mute}" stroke-width="1.6" marker-end="url(#ea)"/>` : `<line x1="${a1 + 26}" y1="${b1}" x2="${a2 - 28}" y2="${b2}" stroke="${mute}" stroke-width="1.6" marker-end="url(#ea)"/>`; }
+    ins.forEach(([n, val, g, i], k) => {
+      const [ix, iy] = IP(k, i), [px, py] = P(i);
+      s += `<line x1="${ix}" y1="${iy}" x2="${narrow ? px - 26 : px}" y2="${narrow ? py : py - 24}" stroke="${rule}" stroke-width="1.6" marker-end="url(#ea)"/>`;
+      s += `<circle cx="${ix}" cy="${iy}" r="17" fill="${soft}" stroke="${mute}"/><text x="${ix}" y="${iy + 5}" text-anchor="middle" font-size="15" font-style="italic" font-weight="600" fill="${ink}">${n}</text>`;
+      const tx = narrow ? ix - 24 : ix, ta = narrow ? 'end' : 'middle', ty = narrow ? iy - 2 : iy - 26;
+      s += `<text x="${tx}" y="${ty}" text-anchor="${ta}" font-size="13" fill="${ink}">${fx(val, 2)}</text>`;
+      if (back && n !== 'y') s += `<text x="${tx}" y="${ty + (narrow ? 15 : -15)}" text-anchor="${ta}" font-size="13" font-weight="700" fill="${car}">${fx(g, 3)}</text>`;
+    });
+    ops.forEach(([op, lab, val, g], i) => {
+      const [px, py] = P(i);
+      s += `<rect x="${px - 25}" y="${py - 23}" width="50" height="46" rx="8" fill="${bg}" stroke="${ink}" stroke-width="2"/><text x="${px}" y="${py + 7}" text-anchor="middle" font-size="20" font-weight="700" fill="${ink}">${op}</text>`;
+      const tx = narrow ? px + 36 : px, ta = narrow ? 'start' : 'middle';
+      s += `<text x="${tx}" y="${narrow ? py - 6 : py + 44}" text-anchor="${ta}" font-size="13" fill="${mute}">${lab}</text>`;
+      s += `<text x="${tx}" y="${narrow ? py + 10 : py + 61}" text-anchor="${ta}" font-size="14" font-weight="600" fill="${ink}">${fx(val, 3)}</text>`;
+      if (back) s += `<text x="${tx}" y="${narrow ? py + 26 : py + 78}" text-anchor="${ta}" font-size="14" font-weight="700" fill="${car}">∂L/∂${lab[0]} = ${fx(g, 3)}</text>`;
+    });
+    svg.innerHTML = s;
+    const h = 1e-5, num = (fwd(w + h, b, x, y).L - fwd(w - h, b, x, y).L) / (2 * h);
+    $('e-out').innerHTML = `∂L/∂w = 2(${fx(v.a, 3)} − ${fx(y, 2)}) · ${fx(v.a, 3)}(1 − ${fx(v.a, 3)}) · ${fx(x, 1)} = <b>${fx(gw, 5)}</b><br>Diferencias finitas: <b>${fx(num, 5)}</b><br>∂L/∂b = <b>${fx(gb, 5)}</b>`;
+  }
+  live($('fe').querySelector('.stage'), draw);
+}
+}
+
+</script>
+</body>
+</html>

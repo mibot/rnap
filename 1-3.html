@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3 Optimización y Regularización</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/nb.css">
+
+</head>
+<body>
+<nav class="top"><a href="index.html">← Cuadernos del curso</a><span class="where">Unidad 1 · Redes Neuronales Profundas</span></nav>
+<main class="wrap">
+<header class="hero">
+<p class="kick">Cuaderno 1.3</p>
+<h1>Optimización y Regularización</h1>
+<p class="lead">Cómo moverse bien por la superficie de pérdida (SGD, momentum, Adam y la tasa de aprendizaje) y cómo evitar que la red memorice los datos (dropout, weight decay, early stopping y Batch Normalization).</p>
+<p class="meta"><span>Subtemas 1.3.1, 1.3.2</span><span>Tiempo sugerido: 2 sesiones de 2 horas</span><span>Código: NumPy y Keras</span></p>
+<div class="dl"><a class="btn" href="ipynb/1-3.ipynb" download="1_3 Optimización y Regularización.ipynb">Descargar notebook (.ipynb)</a><a class="btn ghost" id="colab" data-nbfile="ipynb/1-3.ipynb" target="_blank" rel="noopener" hidden>Abrir en Colab</a><small>Incluye el código y los ejercicios para Colab o Jupyter.</small></div>
+</header>
+</main>
+<div class="tocbar"><div class="wrap"><ul class="toc"><li><a href="#s1">1.3.1 Optimizadores: SGD, momentum y Adam</a></li><li><a href="#s2">1.3.2 Regularización</a></li><li><a href="#claves">Ideas clave</a></li><li><a href="#ejercicios">Ejercicios</a></li><li><a href="#refs">Referencias</a></li></ul></div></div>
+<main class="wrap">
+<section class="sec" id="s1">
+<h2><span class="n">1.3.1</span>Optimizadores y tasa de aprendizaje</h2>
+<div class="read">
+<p>El descenso del gradiente del cuaderno 1.2 funciona, pero sufre en superficies de pérdida reales: valles alargados donde el gradiente apunta casi de lado, regiones planas y ruido por estimar el gradiente con mini-lotes. Los optimizadores modernos modifican la regla de actualización para avanzar más rápido y de forma más estable.</p>
+
+<h3>SGD con mini-lotes</h3>
+<p>El <strong>descenso estocástico del gradiente</strong> (SGD) usa el gradiente de un mini-lote \(\mathcal{B}\) como estimación del gradiente completo: \(\theta \leftarrow \theta - \eta\,\mathbf{g}\), con \(\mathbf{g}=\frac{1}{|\mathcal{B}|}\sum_{i\in\mathcal{B}}\nabla_\theta\ell_i\). Cada paso es barato y el ruido ayuda a escapar de mínimos poco profundos, pero en un valle mal condicionado avanza en zigzag: la dirección con curvatura alta limita \(\eta\) y la de curvatura baja avanza muy despacio.</p>
+
+<h3>Momentum</h3>
+<p>Momentum acumula una velocidad que promedia los gradientes recientes:</p>
+$$\mathbf{v}_{t+1} = \beta\,\mathbf{v}_t + \mathbf{g}_t, \qquad \theta_{t+1} = \theta_t - \eta\,\mathbf{v}_{t+1}.$$
+<p>Las componentes que cambian de signo (el zigzag) se cancelan y las que apuntan siempre igual se suman: en una dirección constante el paso efectivo crece hasta \(\eta/(1-\beta)\), diez veces más con \(\beta=0.9\). La variante de Nesterov evalúa el gradiente en el punto «adelantado» \(\theta-\eta\beta\mathbf{v}\).</p>
+
+<h3>Adam</h3>
+<p>Adam (Kingma y Ba, 2015) combina momentum con un paso adaptado a cada parámetro según la magnitud de sus gradientes recientes:</p>
+$$\mathbf{m}_t=\beta_1\mathbf{m}_{t-1}+(1-\beta_1)\mathbf{g}_t,\quad \mathbf{v}_t=\beta_2\mathbf{v}_{t-1}+(1-\beta_2)\mathbf{g}_t^2,\quad \theta_{t}=\theta_{t-1}-\eta\,\frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{v}}_t}+\epsilon},$$
+<p>donde \(\hat{\mathbf{m}}_t=\mathbf{m}_t/(1-\beta_1^t)\) y \(\hat{\mathbf{v}}_t=\mathbf{v}_t/(1-\beta_2^t)\) corrigen el sesgo hacia cero de los primeros pasos. Los valores por defecto (\(\eta=10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.999\)) funcionan razonablemente en muchos problemas, y por eso Adam es el punto de partida habitual. Como divide por \(\sqrt{\hat{\mathbf v}}\), el tamaño del paso es del orden de \(\eta\) sin importar la escala del gradiente.</p>
+</div>
+
+<figure class="fig" id="fa">
+<div class="fig-h"><b>Carrera de optimizadores</b><span>Haz clic sobre el mapa para elegir otro punto de partida</span></div>
+<div class="fig-b">
+<div class="stage"><canvas aria-label="Trayectorias de SGD, momentum y Adam sobre curvas de nivel"></canvas></div>
+<div class="ctl">
+<label>Superficie<select id="a-f"><option value="v">Valle alargado</option><option value="r">Rosenbrock</option></select></label>
+<label><span class="row"><span>Tasa de aprendizaje \(\eta\)</span> <output for="a-eta"></output></span><input type="range" id="a-eta" min="-3" max="0" step="0.05" value="-1"></label>
+<label><span class="row"><span>Momentum \(\beta\)</span> <output for="a-beta"></output></span><input type="range" id="a-beta" min="0" max="0.99" step="0.01" value="0.9"></label>
+<label><span class="row"><span>Ruido del mini-lote</span> <output for="a-noise"></output></span><input type="range" id="a-noise" min="0" max="1" step="0.05" value="0"></label>
+<div class="btns full"><button type="button" id="a-run">Iniciar</button><button type="button" class="ghost" id="a-rst">Reiniciar</button></div>
+<div class="readout full" id="a-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--ink)"></i>SGD</span><span class="key"><i style="background:var(--pru)"></i>Momentum</span><span class="key"><i style="background:var(--car)"></i>Adam</span>Las bandas son curvas de nivel en escala logarítmica; la cruz marca el mínimo. Con la misma \(\eta\) los tres métodos reaccionan muy distinto: prueba \(\eta=0.1\) en el valle y luego súbela hasta que SGD empiece a oscilar.</figcaption>
+</figure>
+
+<div class="read">
+<h3>La tasa de aprendizaje y su programación</h3>
+<p>La tasa de aprendizaje suele ser el hiperparámetro más influyente. Una estrategia práctica es probar valores en escala logarítmica (\(10^{-4}, 3\cdot10^{-4}, 10^{-3}, \dots\)) y quedarse con el mayor que entrena de forma estable. Además, conviene variarla durante el entrenamiento: pasos grandes al principio para avanzar y pequeños al final para asentarse en un mínimo. Un <strong>calentamiento</strong> (<em>warmup</em>) lineal en las primeras iteraciones evita inestabilidades cuando los momentos de Adam todavía no están bien estimados; es estándar al entrenar Transformers.</p>
+</div>
+
+<figure class="fig" id="fb">
+<div class="fig-h"><b>Programaciones de la tasa de aprendizaje</b><span>100 épocas de entrenamiento</span></div>
+<div class="fig-b">
+<div class="stage" style="min-height:300px"><svg id="b-svg" aria-label="Tasa de aprendizaje a lo largo de las épocas"></svg></div>
+<div class="ctl">
+<label><span class="row"><span>Tasa inicial \(\eta_0\)</span> <output for="b-e0"></output></span><input type="range" id="b-e0" min="0.01" max="0.2" step="0.01" value="0.1"></label>
+<label><span class="row"><span>Épocas de calentamiento</span> <output for="b-w"></output></span><input type="range" id="b-w" min="0" max="30" step="1" value="10"></label>
+<label><span class="row"><span>Factor de decaimiento</span> <output for="b-g"></output></span><input type="range" id="b-g" min="0.9" max="0.99" step="0.005" value="0.96"></label>
+<div class="readout full" id="b-out"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--mute)"></i>Constante</span><span class="key"><i style="background:var(--ink)"></i>Escalonada (÷10 en las épocas 50 y 75)</span><span class="key"><i style="background:var(--pru)"></i>Exponencial</span><span class="key"><i style="background:var(--car)"></i>Coseno con calentamiento</span></figcaption>
+</figure>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy"><code class="language-python">import numpy as np
+
+# Valle alargado: curvatura 0.1 en x y 2 en y (mal condicionado)
+f    = lambda p: 0.05 * p[0] ** 2 + p[1] ** 2
+grad = lambda p: np.array([0.1 * p[0], 2 * p[1]])
+
+def sgd(p, g, s, eta=0.9):
+    return p - eta * g, s
+
+def momentum(p, g, s, eta=0.9, beta=0.9):
+    v = beta * s.get(&quot;v&quot;, 0) + g                 # acumula la dirección
+    s[&quot;v&quot;] = v
+    return p - eta * v, s
+
+def adam(p, g, s, eta=0.9, b1=0.9, b2=0.999, eps=1e-8):
+    t = s.get(&quot;t&quot;, 0) + 1
+    m = b1 * s.get(&quot;m&quot;, 0) + (1 - b1) * g        # primer momento (media)
+    v = b2 * s.get(&quot;v&quot;, 0) + (1 - b2) * g ** 2   # segundo momento (escala)
+    m_hat, v_hat = m / (1 - b1 ** t), v / (1 - b2 ** t)   # corrección de sesgo
+    s.update(t=t, m=m, v=v)
+    return p - eta * m_hat / (np.sqrt(v_hat) + eps), s
+
+for nombre, paso, eta in [(&quot;SGD&quot;, sgd, 0.1), (&quot;Momentum&quot;, momentum, 0.1), (&quot;Adam&quot;, adam, 0.1)]:   # misma η
+    p, s = np.array([-9.0, 3.5]), {}
+    for t in range(1, 2001):
+        p, s = paso(p, grad(p), s, eta=eta)
+        if f(p) &lt; 1e-3:
+            break
+    print(f&quot;{nombre:9s} η={eta:&lt;5} pasos hasta f &lt; 1e-3: {t:3d}   f final = {f(p):.2e}&quot;)</code></pre><pre data-tab="Keras"><code class="language-python">import numpy as np
+import keras
+from keras import layers
+from sklearn.datasets import make_moons
+
+X, y = make_moons(n_samples=1000, noise=0.25, random_state=0)
+
+def entrenar(opt):
+    keras.utils.set_random_seed(0)
+    m = keras.Sequential([keras.Input(shape=(2,)), layers.Dense(32, activation=&quot;relu&quot;),
+                          layers.Dense(32, activation=&quot;relu&quot;), layers.Dense(1, activation=&quot;sigmoid&quot;)])
+    m.compile(optimizer=opt, loss=&quot;binary_crossentropy&quot;)
+    return m.fit(X, y, epochs=30, batch_size=32, verbose=0).history[&quot;loss&quot;]
+
+for nombre, opt in [(&quot;SGD&quot;, keras.optimizers.SGD(learning_rate=0.01)),
+                    (&quot;SGD + momentum&quot;, keras.optimizers.SGD(learning_rate=0.01, momentum=0.9)),
+                    (&quot;Adam&quot;, keras.optimizers.Adam(learning_rate=0.001))]:
+    h = entrenar(opt)
+    print(f&quot;{nombre:15s} pérdida época 1: {h[0]:.3f}   época 30: {h[-1]:.3f}&quot;)</code></pre><pre data-tab="Programación de η"><code class="language-python">import numpy as np
+import keras
+import matplotlib.pyplot as plt
+
+pasos = np.arange(1000)
+programas = {
+    &quot;Exponencial&quot;: keras.optimizers.schedules.ExponentialDecay(0.1, decay_steps=100, decay_rate=0.7),
+    &quot;Escalonada&quot;: keras.optimizers.schedules.PiecewiseConstantDecay([300, 600], [0.1, 0.01, 0.001]),
+    &quot;Coseno + calentamiento&quot;: keras.optimizers.schedules.CosineDecay(
+        initial_learning_rate=0.0, warmup_target=0.1, warmup_steps=100, decay_steps=900),
+}
+plt.figure(figsize=(7, 3.5))
+for nombre, prog in programas.items():
+    plt.plot(pasos, [float(prog(int(t))) for t in pasos], label=nombre)
+plt.xlabel(&quot;paso&quot;); plt.ylabel(&quot;η&quot;); plt.legend(); plt.grid(alpha=.3); plt.show()
+
+# Uso: cualquier programa se pasa como learning_rate
+opt = keras.optimizers.Adam(learning_rate=programas[&quot;Coseno + calentamiento&quot;])</code></pre></div>
+</section>
+
+<section class="sec" id="s2">
+<h2><span class="n">1.3.2</span>Regularización y Batch Normalization</h2>
+<div class="read">
+<p>Una red con millones de parámetros puede memorizar el conjunto de entrenamiento: la pérdida de entrenamiento sigue bajando mientras la de validación sube. Se llama <strong>regularización</strong> a cualquier modificación del aprendizaje que busca reducir el error de generalización sin preocuparse por el de entrenamiento (Goodfellow et al., 2016). Esta sección cubre las cuatro técnicas del sílabo.</p>
+
+<h3>Weight decay (penalización L2)</h3>
+<p>Se agrega a la pérdida un término que castiga los pesos grandes:</p>
+$$\tilde{\mathcal{L}}(\mathbf{w}) = \mathcal{L}(\mathbf{w}) + \frac{\lambda}{2}\lVert\mathbf{w}\rVert^2 \quad\Longrightarrow\quad \mathbf{w}\leftarrow(1-\eta\lambda)\,\mathbf{w}-\eta\,\nabla\mathcal{L}(\mathbf{w}).$$
+<p>Cada paso «encoge» los pesos un poco (de ahí el nombre <em>weight decay</em>) y favorece funciones más suaves. Con SGD ambas formulaciones coinciden; con Adam no, y por eso existe <strong>AdamW</strong>, que aplica el encogimiento por separado (Loshchilov y Hutter, 2019). En Keras: <code>kernel_regularizer=keras.regularizers.L2(1e-4)</code> (que suma \(\lambda\sum w^2\), sin el ½) o <code>keras.optimizers.AdamW(weight_decay=1e-4)</code>.</p>
+</div>
+
+<figure class="fig" id="fc">
+<div class="fig-h"><b>Weight decay sobre un modelo de alta capacidad</b><span>Polinomio de grado 12 ajustado a 15 puntos de \(\sin(\pi x)\) con ruido</span></div>
+<div class="fig-b">
+<div class="stage"><svg id="c-svg" aria-label="Ajuste polinómico con penalización L2"></svg></div>
+<div class="ctl">
+<label><span class="row"><span>\(\log_{10}\lambda\)</span> <output for="c-l"></output></span><input type="range" id="c-l" min="-9" max="1" step="0.1" value="-9"></label>
+<div class="btns"><button type="button" class="ghost" id="c-new">Nuevos datos</button></div>
+<div class="readout full" id="c-out" aria-live="polite"></div>
+<div class="full" style="position:relative;height:130px"><svg id="c-curve" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Error frente a lambda"></svg></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--ink)"></i>Modelo</span><span class="key"><i style="background:var(--mute)"></i>\(\sin(\pi x)\)</span>Puntos llenos: entrenamiento; vacíos: validación. El gráfico pequeño muestra el error de entrenamiento (tinta) y de validación (carmín) para todo el rango de \(\lambda\).</figcaption>
+</figure>
+
+<div class="read">
+<h3>Dropout</h3>
+<p>Durante el entrenamiento, cada neurona de una capa se apaga con probabilidad \(p\) en cada mini-lote (Srivastava et al., 2014). La red no puede depender de ninguna neurona en particular y debe aprender representaciones redundantes; equivale a entrenar a la vez una enorme cantidad de subredes que comparten pesos y promediarlas al predecir. En la versión <em>invertida</em>, la que usa Keras, las salidas que sobreviven se multiplican por \(1/(1-p)\) durante el entrenamiento, para que la activación esperada no cambie y en inferencia no haya que hacer nada.</p>
+</div>
+
+<figure class="fig" id="fd">
+<div class="fig-h"><b>Dropout en una red 4-7-7-2</b><span>Cada mini-lote apaga un conjunto distinto de neuronas ocultas</span></div>
+<div class="fig-b">
+<div class="stage"><svg id="d-svg" aria-label="Red con neuronas apagadas por dropout"></svg></div>
+<div class="ctl">
+<label><span class="row"><span>Tasa de dropout \(p\)</span> <output for="d-p"></output></span><input type="range" id="d-p" min="0" max="0.8" step="0.05" value="0.4"></label>
+<label>Modo<select id="d-m"><option value="t">Entrenamiento</option><option value="i">Inferencia</option></select></label>
+<div class="btns"><button type="button" id="d-new">Nuevo mini-lote</button></div>
+<div class="readout full" id="d-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap">Las neuronas apagadas y sus conexiones desaparecen solo durante ese paso de entrenamiento. Valores habituales: \(p\) entre 0.2 y 0.5 en capas densas.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Early stopping</h3>
+<p>Se evalúa la pérdida de validación al final de cada época y se detiene el entrenamiento cuando deja de mejorar durante un número de épocas llamado <strong>paciencia</strong>; luego se restauran los pesos de la mejor época. Es la regularización más barata: no cambia el modelo y ahorra cómputo. Para descenso del gradiente sobre modelos lineales se puede mostrar que detenerse temprano tiene un efecto parecido a una penalización L2.</p>
+</div>
+
+<figure class="fig" id="fe">
+<div class="fig-h"><b>Early stopping en una red real</b><span>MLP 1-24-1 (tanh) entrenado con Adam sobre 12 puntos, en tu navegador</span></div>
+<div class="fig-b">
+<div class="stage" style="display:grid;grid-template-rows:1fr 1fr;min-height:440px"><div style="position:relative"><svg id="e-loss" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Curvas de pérdida"></svg></div><div style="position:relative;border-top:1px solid var(--rule)"><svg id="e-fit" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Función aprendida en la época elegida"></svg></div></div>
+<div class="ctl">
+<label><span class="row"><span>Paciencia (épocas)</span> <output for="e-pat"></output></span><input type="range" id="e-pat" min="50" max="1000" step="50" value="200"></label>
+<label><span class="row"><span>Ver la época</span> <output for="e-ep"></output></span><input type="range" id="e-ep" min="0" max="3000" step="10" value="3000"></label>
+<div class="btns"><button type="button" class="ghost" id="e-new">Nuevos datos</button></div>
+<div class="readout full" id="e-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--ink)"></i>Entrenamiento</span><span class="key"><i style="background:var(--car)"></i>Validación</span>Arriba, las pérdidas (escala logarítmica): la línea vertical carmín marca la mejor época y la gris dónde se detiene con la paciencia elegida. Abajo, la función que la red había aprendido en la época seleccionada.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Batch Normalization</h3>
+<p>Batch Normalization (Ioffe y Szegedy, 2015) normaliza cada característica con la media y la varianza del mini-lote y luego aplica una escala y un desplazamiento aprendibles:</p>
+$$\hat x_i = \frac{x_i-\mu_\mathcal{B}}{\sqrt{\sigma^2_\mathcal{B}+\epsilon}}, \qquad y_i = \gamma\,\hat x_i + \beta.$$
+<p>Así cada capa recibe entradas con una escala estable aunque las capas anteriores cambien, lo que permite tasas de aprendizaje más altas y reduce la sensibilidad a la inicialización; el ruido de las estadísticas del lote añade además una leve regularización. Como \(\gamma\) y \(\beta\) se aprenden, la red puede recuperar cualquier media y escala que le convenga. En inferencia no hay lote: se usan promedios móviles de \(\mu\) y \(\sigma^2\) acumulados durante el entrenamiento, y por eso Keras distingue <code>training=True</code> y <code>training=False</code>. Los Transformers usan una variante, <em>Layer Normalization</em>, que normaliza por ejemplo en lugar de por lote (cuaderno 2.4).</p>
+</div>
+
+<figure class="fig" id="ff">
+<div class="fig-h"><b>Batch Normalization sobre un mini-lote de 64 valores</b><span>Pre-activaciones de una neurona antes y después de normalizar</span></div>
+<div class="fig-b">
+<div class="stage tall"><svg id="f-svg" aria-label="Histogramas antes y después de Batch Normalization"></svg></div>
+<div class="ctl">
+<label><span class="row"><span>Media de la entrada</span> <output for="f-mu"></output></span><input type="range" id="f-mu" min="-8" max="8" step="0.1" value="5"></label>
+<label><span class="row"><span>Desviación de la entrada</span> <output for="f-s"></output></span><input type="range" id="f-s" min="0.2" max="5" step="0.1" value="2.5"></label>
+<label><span class="row"><span>\(\gamma\)</span> <output for="f-g"></output></span><input type="range" id="f-g" min="0.2" max="3" step="0.1" value="1"></label>
+<label><span class="row"><span>\(\beta\)</span> <output for="f-b"></output></span><input type="range" id="f-b" min="-3" max="3" step="0.1" value="0"></label>
+<div class="readout full" id="f-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap">La franja sombreada es la zona donde una sigmoide satura (\(|z|&gt;4\)). Con la entrada desplazada, casi todo el lote cae ahí; después de normalizar, casi nada.</figcaption>
+</figure>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy (weight decay)"><code class="language-python">import numpy as np
+
+rng = np.random.default_rng(3)
+x_tr = np.sort(rng.uniform(-1, 1, 15)); y_tr = np.sin(np.pi * x_tr) + rng.normal(0, 0.25, 15)
+x_va = rng.uniform(-1, 1, 200);         y_va = np.sin(np.pi * x_va) + rng.normal(0, 0.25, 200)
+
+def caracteristicas(x, grado=12):
+    return np.vander(x, grado + 1, increasing=True)     # 1, x, x², ..., x¹²
+
+Xtr, Xva = caracteristicas(x_tr), caracteristicas(x_va)
+for lam in [1e-9, 1e-5, 1e-3, 1e-1, 10]:
+    # mínimos cuadrados con penalización L2: (XᵀX + λI) w = Xᵀy
+    w = np.linalg.solve(Xtr.T @ Xtr + lam * np.eye(Xtr.shape[1]), Xtr.T @ y_tr)
+    ecm_tr = np.mean((Xtr @ w - y_tr) ** 2); ecm_va = np.mean((Xva @ w - y_va) ** 2)
+    print(f&quot;λ = {lam:7.0e}   ECM entrenamiento {ecm_tr:.3f}   ECM validación {ecm_va:8.3f}   ‖w‖ = {np.linalg.norm(w):9.1f}&quot;)</code></pre><pre data-tab="NumPy (dropout)"><code class="language-python">import numpy as np
+
+def dropout(a, p, entrenando, rng=np.random.default_rng(0)):
+    &quot;&quot;&quot;Dropout invertido: apaga cada unidad con probabilidad p y reescala por 1/(1-p).&quot;&quot;&quot;
+    if not entrenando or p == 0:
+        return a                                  # en inferencia no se hace nada
+    mascara = rng.random(a.shape) &gt;= p
+    return a * mascara / (1 - p)
+
+a = np.ones((10000, 8))
+salida = dropout(a, p=0.5, entrenando=True)
+print(&quot;fracción apagada:&quot;, np.mean(salida == 0).round(3))
+print(&quot;media de la salida:&quot;, salida.mean().round(3), &quot;(la esperanza se conserva gracias a 1/(1-p))&quot;)</code></pre><pre data-tab="NumPy (BatchNorm)"><code class="language-python">import numpy as np
+
+class BatchNorm1D:
+    def __init__(self, n, momento=0.99, eps=1e-3):
+        self.gamma, self.beta = np.ones(n), np.zeros(n)
+        self.media_mov, self.var_mov = np.zeros(n), np.ones(n)
+        self.momento, self.eps = momento, eps
+
+    def __call__(self, x, entrenando):
+        if entrenando:
+            mu, var = x.mean(axis=0), x.var(axis=0)          # estadísticas del mini-lote
+            self.media_mov = self.momento * self.media_mov + (1 - self.momento) * mu
+            self.var_mov   = self.momento * self.var_mov   + (1 - self.momento) * var
+        else:
+            mu, var = self.media_mov, self.var_mov            # promedios acumulados
+        x_hat = (x - mu) / np.sqrt(var + self.eps)
+        return self.gamma * x_hat + self.beta
+
+bn = BatchNorm1D(3)
+lote = np.random.default_rng(0).normal(loc=[5, -2, 0], scale=[3, 0.5, 10], size=(64, 3))
+out = bn(lote, entrenando=True)
+print(&quot;medias antes:&quot;, lote.mean(0).round(2), &quot;  después:&quot;, out.mean(0).round(2))
+print(&quot;desv.  antes:&quot;, lote.std(0).round(2), &quot;  después:&quot;, out.std(0).round(2))</code></pre><pre data-tab="Keras"><code class="language-python">import numpy as np
+import keras
+from keras import layers, regularizers
+from sklearn.datasets import make_moons
+from sklearn.model_selection import train_test_split
+
+X, y = make_moons(n_samples=300, noise=0.35, random_state=1)
+X_tr, X_va, y_tr, y_va = train_test_split(X, y, test_size=0.5, random_state=0)
+
+def modelo(regularizar):
+    keras.utils.set_random_seed(0)
+    reg = regularizers.L2(1e-3) if regularizar else None
+    capas = [keras.Input(shape=(2,))]
+    for _ in range(3):
+        capas.append(layers.Dense(128, kernel_regularizer=reg))
+        if regularizar:
+            capas.append(layers.BatchNormalization())
+        capas.append(layers.Activation(&quot;relu&quot;))
+        if regularizar:
+            capas.append(layers.Dropout(0.3))
+    capas.append(layers.Dense(1, activation=&quot;sigmoid&quot;))
+    m = keras.Sequential(capas)
+    m.compile(optimizer=keras.optimizers.Adam(1e-3), loss=&quot;binary_crossentropy&quot;, metrics=[&quot;accuracy&quot;])
+    return m
+
+parada = keras.callbacks.EarlyStopping(monitor=&quot;val_loss&quot;, patience=100, restore_best_weights=True)
+for regularizar in [False, True]:
+    m = modelo(regularizar)
+    h = m.fit(X_tr, y_tr, validation_data=(X_va, y_va), epochs=400, batch_size=32, verbose=0,
+              callbacks=[parada] if regularizar else [])
+    bce = keras.losses.BinaryCrossentropy()
+    p_tr, p_va = m.predict(X_tr, verbose=0).ravel(), m.predict(X_va, verbose=0).ravel()
+    print(f&quot;{&#x27;Con&#x27; if regularizar else &#x27;Sin&#x27;} regularización ({len(h.history[&#x27;loss&#x27;])} épocas)&quot;)
+    print(f&quot;   entrenamiento: BCE {float(bce(y_tr, p_tr)):.3f}  exactitud {np.mean((p_tr &gt; .5) == y_tr):.3f}&quot;)
+    print(f&quot;   validación:    BCE {float(bce(y_va, p_va)):.3f}  exactitud {np.mean((p_va &gt; .5) == y_va):.3f}&quot;)</code></pre></div>
+</section>
+
+<section class="sec" id="claves">
+<h2>Ideas clave</h2>
+<div class="take read"><ul>
+<li>Momentum promedia gradientes y cancela el zigzag; Adam además adapta el paso de cada parámetro. Adam con \(\eta=10^{-3}\) es un buen punto de partida.</li>
+<li>La tasa de aprendizaje es el hiperparámetro más sensible; programarla (escalones, coseno, calentamiento) suele mejorar el resultado final.</li>
+<li>Weight decay encoge los pesos en cada paso; con Adam se prefiere AdamW.</li>
+<li>Dropout apaga neuronas al azar solo durante el entrenamiento y reescala por \(1/(1-p)\).</li>
+<li>Early stopping vigila la pérdida de validación y restaura la mejor época.</li>
+<li>Batch Normalization estabiliza la escala de las activaciones; en inferencia usa estadísticas acumuladas.</li>
+</ul></div>
+</section>
+
+<section class="sec" id="ejercicios">
+<h2>Ejercicios</h2>
+<ol class="ex read">
+<li>En el valle \(f(x,y)=0.05x^2+y^2\), ¿cuál es la mayor \(\eta\) con la que SGD converge? Relaciónala con la curvatura de cada dirección y compruébalo en la carrera de optimizadores.<span class="lvl">Básico</span></li>
+<li>Explica por qué la corrección de sesgo de Adam es importante en las primeras iteraciones: calcula \(\mathbf{m}_1\) y \(\hat{\mathbf{m}}_1\) con \(\mathbf{m}_0=0\).<span class="lvl">Básico</span></li>
+<li>Implementa Nesterov en la celda de optimizadores de NumPy y compara los pasos necesarios con momentum clásico en el valle y en Rosenbrock.<span class="lvl">Intermedio</span></li>
+<li>Con la celda de weight decay, grafica el error de entrenamiento y de validación en función de \(\lambda\) (escala logarítmica) y elige \(\lambda\) por validación. ¿Coincide con lo que se ve en el interactivo?<span class="lvl">Intermedio</span></li>
+<li>Demuestra que con dropout invertido \(\mathbb{E}[\tilde a]=a\), donde \(\tilde a = a\cdot m/(1-p)\) y \(m\sim\mathrm{Bernoulli}(1-p)\).<span class="lvl">Básico</span></li>
+<li>En el ejemplo de Keras, activa por separado L2, Dropout, BatchNormalization y EarlyStopping y construye una tabla con la pérdida de validación de cada combinación. ¿Cuál aporta más en este problema?<span class="lvl">Avanzado</span></li>
+</ol>
+</section>
+
+<section class="sec" id="refs">
+<h2>Referencias</h2>
+<ul class="refs read">
+<li>Goodfellow, I., Bengio, Y. y Courville, A. (2016). <em>Deep Learning</em>. MIT Press. Capítulos 7 y 8.</li>
+<li>Géron, A. (2022). <em>Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow</em> (3.ª ed.). Capítulo 11.</li>
+<li>Kingma, D. P. y Ba, J. (2015). Adam: A method for stochastic optimization. <em>ICLR</em>.</li>
+<li>Srivastava, N. et al. (2014). Dropout: a simple way to prevent neural networks from overfitting. <em>JMLR</em>, 15, 1929–1958.</li>
+<li>Ioffe, S. y Szegedy, C. (2015). Batch Normalization: accelerating deep network training by reducing internal covariate shift. <em>ICML</em>.</li>
+<li>Loshchilov, I. y Hutter, F. (2019). Decoupled weight decay regularization. <em>ICLR</em>.</li>
+<li>Zhang, A. et al. (2023). <em>Dive into Deep Learning</em>, capítulos 5 y 12. <a href="https://d2l.ai">d2l.ai</a></li>
+</ul>
+</section>
+<footer class="foot"><a href="1-2.html">← 1.2 Entrenamiento de Redes Neuronales</a><a href="1-4.html">1.4 Evaluación y Ajuste de Modelos →</a></footer></main>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="vendor/highlight.min.js"></script>
+<script src="assets/nb.js"></script>
+<script>
+{
+const { ctx, live, range, col, rgb, plot, fx, rng, randn, mapper, MLP, ridge, poly } = NB;
+const $ = id => document.getElementById(id);
+
+/* ---------- A. Carrera de optimizadores ---------- */
+{
+  const cv = $('fa').querySelector('canvas');
+  const SURF = {
+    v: { f: (x, y) => 0.05 * x * x + y * y, g: (x, y) => [0.1 * x, 2 * y], dom: [-10, 10, -5, 5], start: [-9, 3.5], min: [0, 0] },
+    r: { f: (x, y) => (1 - x) ** 2 + 10 * (y - x * x) ** 2, g: (x, y) => [-2 * (1 - x) - 40 * x * (y - x * x), 20 * (y - x * x)], dom: [-2.2, 2.2, -0.8, 1.8], start: [-1.6, 1.4], min: [1, 1] }
+  };
+  const eta = range('a-eta', v => fx(10 ** v, 3)), beta = range('a-beta', v => fx(v, 2)), noise = range('a-noise', v => fx(v, 2));
+  const NAMES = ['SGD', 'Momentum', 'Adam'], COLS = ['--ink', '--pru', '--car'];
+  let S, start, O, run = false, raf = 0, bgKey = '', bgCanvas = null, r = rng(5);
+  const surf = () => SURF[$('a-f').value];
+  function reset(keepStart) {
+    S = surf(); if (!keepStart) start = S.start.slice();
+    O = NAMES.map(() => ({ p: start.slice(), path: [start.slice()], v: [0, 0], m: [0, 0], s: [0, 0], t: 0, state: 'ok' }));
+    draw();
+  }
+  function step() {
+    const e = 10 ** eta(), b = beta(), nz = noise();
+    O.forEach((o, k) => {
+      if (o.state !== 'ok') return;
+      let g = S.g(o.p[0], o.p[1]);
+      if (nz > 0) { const n = Math.hypot(g[0], g[1]) + 1; g = [g[0] + nz * n * randn(r), g[1] + nz * n * randn(r)]; }
+      if (k === 0) o.p = [o.p[0] - e * g[0], o.p[1] - e * g[1]];
+      else if (k === 1) { o.v = [b * o.v[0] + g[0], b * o.v[1] + g[1]]; o.p = [o.p[0] - e * o.v[0], o.p[1] - e * o.v[1]]; }
+      else {
+        o.t++; const c1 = 1 - 0.9 ** o.t, c2 = 1 - 0.999 ** o.t;
+        o.m = o.m.map((m, i) => 0.9 * m + 0.1 * g[i]); o.s = o.s.map((s, i) => 0.999 * s + 0.001 * g[i] * g[i]);
+        o.p = o.p.map((p, i) => p - e * (o.m[i] / c1) / (Math.sqrt(o.s[i] / c2) + 1e-8));
+      }
+      o.path.push(o.p.slice());
+      const f = S.f(o.p[0], o.p[1]);
+      if (!isFinite(f) || Math.abs(o.p[0]) > 1e4 || Math.abs(o.p[1]) > 1e4) o.state = 'div';
+      else if (f < 1e-4 && nz === 0) o.state = 'fin';
+    });
+  }
+  function background(W, H) {
+    const key = [$('a-f').value, Math.round(W), Math.round(H), document.documentElement.dataset.theme, matchMedia('(prefers-color-scheme: dark)').matches].join();
+    if (key === bgKey) return bgCanvas;
+    const res = 2, w = Math.ceil(W / res), h = Math.ceil(H / res), off = document.createElement('canvas'); off.width = w; off.height = h;
+    const g = off.getContext('2d'), img = g.createImageData(w, h), bg = rgb('--bg'), pr = rgb('--pru'), d = S.dom;
+    let lo = Infinity, hi = -Infinity; const L = new Float64Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = d[0] + (i + .5) / w * (d[1] - d[0]), y = d[3] - (j + .5) / h * (d[3] - d[2]); const l = Math.log10(S.f(x, y) + 1e-3); L[j * w + i] = l; lo = Math.min(lo, l); hi = Math.max(hi, l); }
+    for (let k = 0; k < L.length; k++) {
+      const t = (L[k] - lo) / (hi - lo), band = Math.floor(L[k] * 3), a = (1 - t) * 0.32 + (band % 2 ? 0.05 : 0);
+      img.data[k * 4] = bg[0] + (pr[0] - bg[0]) * a; img.data[k * 4 + 1] = bg[1] + (pr[1] - bg[1]) * a; img.data[k * 4 + 2] = bg[2] + (pr[2] - bg[2]) * a; img.data[k * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0); bgKey = key; bgCanvas = off; return off;
+  }
+  function draw() {
+    const { g, W, H } = ctx(cv), m = mapper(W, H, S.dom);
+    g.imageSmoothingEnabled = true; g.drawImage(background(W, H), 0, 0, W, H);
+    const mx = m.X(S.min[0]), my = m.Y(S.min[1]); g.strokeStyle = col('--ink'); g.lineWidth = 2;
+    g.beginPath(); g.moveTo(mx - 7, my - 7); g.lineTo(mx + 7, my + 7); g.moveTo(mx + 7, my - 7); g.lineTo(mx - 7, my + 7); g.stroke();
+    O.forEach((o, k) => {
+      g.strokeStyle = col(COLS[k]); g.lineWidth = k === 0 ? 1.6 : 2.2; g.beginPath();
+      o.path.forEach((p, i) => { const X = Math.max(-50, Math.min(W + 50, m.X(p[0]))), Y = Math.max(-50, Math.min(H + 50, m.Y(p[1]))); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke();
+      const p = o.path[o.path.length - 1]; g.beginPath(); g.arc(m.X(p[0]), m.Y(p[1]), 5.5, 0, 7); g.fillStyle = col(COLS[k]); g.fill(); g.strokeStyle = col('--bg'); g.lineWidth = 1.5; g.stroke();
+    });
+    g.beginPath(); g.arc(m.X(start[0]), m.Y(start[1]), 7, 0, 7); g.strokeStyle = col('--ink'); g.lineWidth = 2; g.stroke();
+    $('a-out').innerHTML = O.map((o, k) => { const p = o.p, f = S.f(p[0], p[1]); return `<span style="color:var(${COLS[k]});font-weight:700">${NAMES[k]}</span>: ` + (o.state === 'div' ? '<b>diverge</b>' : `f = <b>${f < 1e-3 ? f.toExponential(1) : fx(f, 3)}</b>`) + (o.state === 'fin' ? ` · llegó en ${o.path.length - 1} pasos` : ''); }).join('<br>') + `<br>Paso ${O[0].path.length - 1}`;
+  }
+  function loop() {
+    for (let i = 0; i < 2; i++) step();
+    draw();
+    if (run && O.some(o => o.state === 'ok') && O[0].path.length < 3000) raf = requestAnimationFrame(loop);
+    else { run = false; $('a-run').textContent = 'Iniciar'; }
+  }
+  $('a-run').addEventListener('click', () => { run = !run; $('a-run').textContent = run ? 'Pausar' : 'Iniciar'; if (run) { if (O.every(o => o.state !== 'ok')) reset(true); loop(); } });
+  $('a-rst').addEventListener('click', () => reset(true));
+  $('a-f').addEventListener('change', () => { bgKey = ''; reset(false); });
+  ['a-eta', 'a-beta', 'a-noise'].forEach(id => $(id).addEventListener('change', () => { if (!run) reset(true); }));
+  cv.addEventListener('click', e => { const b = cv.getBoundingClientRect(), m = mapper(b.width, b.height, S.dom); start = [m.ix(e.clientX - b.left), m.iy(e.clientY - b.top)]; reset(true); });
+  cv.style.cursor = 'crosshair';
+  S = surf(); start = S.start.slice(); reset(true); live($('fa').querySelector('.stage'), draw);
+}
+
+/* ---------- B. Programaciones de η ---------- */
+{
+  const svg = $('b-svg'), e0 = range('b-e0', v => fx(v, 2), () => draw()), wu = range('b-w', v => v, () => draw()), gm = range('b-g', v => fx(v, 3), () => draw());
+  function draw() {
+    const E = Array.from({ length: 101 }, (_, i) => i), a = e0(), w = wu(), g = gm();
+    const cos = e => e < w ? a * (e + 1) / (w + 1) : a * 0.5 * (1 + Math.cos(Math.PI * (e - w) / (100 - w)));
+    const S = [
+      { pts: E.map(e => [e, a]), color: col('--mute'), dash: '5 4' },
+      { pts: E.map(e => [e, a * (e < 50 ? 1 : e < 75 ? 0.1 : 0.01)]), color: col('--ink') },
+      { pts: E.map(e => [e, a * g ** e]), color: col('--pru') },
+      { pts: E.map(cos), color: col('--car'), w: 2.8 }];
+    S[3].pts = E.map(e => [e, cos(e)]);
+    plot(svg, { x: [0, 100], y: [0, 0.21], xl: 'época', yl: 'η', series: S });
+    $('b-out').innerHTML = `En la época 90: escalonada ${fx(a * 0.01, 4)}, exponencial ${fx(a * g ** 90, 4)}, coseno ${fx(cos(90), 4)}`;
+  }
+  live($('fb').querySelector('.stage'), draw);
+}
+
+/* ---------- C. Weight decay ---------- */
+{
+  const svg = $('c-svg'), small = $('c-curve'), D = 12;
+  let seed = 3, tr, va, curve;
+  const lam = range('c-l', v => fx(v, 1), () => draw());
+  const f0 = x => Math.sin(Math.PI * x);
+  function data() {
+    const r = rng(seed * 17 + 1);
+    tr = Array.from({ length: 15 }, () => { const x = r() * 2 - 1; return [x, f0(x) + 0.25 * randn(r)]; }).sort((a, b) => a[0] - b[0]);
+    va = Array.from({ length: 60 }, () => { const x = r() * 2 - 1; return [x, f0(x) + 0.25 * randn(r)]; });
+    curve = [];
+    for (let l = -9; l <= 1.001; l += 0.25) { const w = fit(10 ** l); curve.push([l, err(w, tr), err(w, va)]); }
+  }
+  const fit = L => ridge(tr.map(p => poly(p[0], D)), tr.map(p => p[1]), L);
+  const pred = (w, x) => w.reduce((s, c, k) => s + c * x ** k, 0);
+  const err = (w, P) => P.reduce((s, p) => s + (pred(w, p[0]) - p[1]) ** 2, 0) / P.length;
+  function draw() {
+    const L = 10 ** lam(), w = fit(L), xs = Array.from({ length: 301 }, (_, i) => -1 + i / 150);
+    const r = plot(svg, { x: [-1, 1], y: [-2.2, 2.2], xl: 'x', series: [{ pts: xs.map(x => [x, f0(x)]), color: col('--mute'), dash: '5 4' }, { pts: xs.map(x => [x, pred(w, x)]), color: col('--ink'), w: 2.6 }], dots: tr.map(p => ({ x: p[0], y: p[1], color: col('--car'), r: 5 })) });
+    svg.insertAdjacentHTML('beforeend', va.map(p => `<circle cx="${r.sx(p[0])}" cy="${r.sy(Math.max(-2.2, Math.min(2.2, p[1])))}" r="3.5" fill="none" stroke="${col('--pru')}" stroke-width="1.3"/>`).join(''));
+    const et = err(w, tr), ev = err(w, va), nrm = Math.sqrt(w.reduce((s, c) => s + c * c, 0));
+    $('c-out').innerHTML = `λ = ${L.toExponential(1)}<br>ECM entrenamiento: <b>${fx(et, 3)}</b><br>ECM validación: <b>${ev > 100 ? ev.toExponential(1) : fx(ev, 3)}</b><br>‖w‖ = ${nrm > 1000 ? nrm.toExponential(1) : fx(nrm, 1)}`;
+    const ymax = Math.max(...curve.map(c => c[2])), ymin = Math.min(...curve.map(c => c[1]));
+    plot(small, { x: [-9, 1], y: [Math.max(ymin * 0.5, 1e-3), Math.max(ymax * 2, 1)], logy: true, series: [{ pts: curve.map(c => [c[0], c[1]]), color: col('--ink'), w: 1.8 }, { pts: curve.map(c => [c[0], c[2]]), color: col('--car'), w: 1.8 }], vlines: [{ x: lam(), color: col('--ink') }] });
+  }
+  $('c-new').addEventListener('click', () => { seed++; data(); draw(); });
+  data(); live($('fc').querySelector('.stage'), draw);
+}
+
+/* ---------- D. Dropout ---------- */
+{
+  const svg = $('d-svg'), sizes = [4, 7, 7, 2];
+  const pv = range('d-p', v => fx(v, 2), () => { sample(); draw(); });
+  let r = rng(9), mask = [];
+  function sample() { mask = sizes.map((n, l) => Array.from({ length: n }, () => (l === 0 || l === 3) ? true : r() >= pv())); }
+  function draw() {
+    const W = svg.clientWidth, H = svg.clientHeight, train = $('d-m').value === 't', p = pv();
+    const X = l => 50 + l * (W - 100) / 3, Y = (l, i) => H / 2 + (i - (sizes[l] - 1) / 2) * Math.min(46, (H - 40) / 7);
+    const on = (l, i) => !train || mask[l][i];
+    const ink = col('--ink'), mute = col('--mute'), car = col('--car'), pru = col('--pru'), bg = col('--bg');
+    let s = '';
+    for (let l = 0; l < 3; l++) for (let i = 0; i < sizes[l]; i++) for (let j = 0; j < sizes[l + 1]; j++)
+      if (on(l, i) && on(l + 1, j)) s += `<line x1="${X(l)}" y1="${Y(l, i)}" x2="${X(l + 1)}" y2="${Y(l + 1, j)}" stroke="${ink}" stroke-opacity=".22" stroke-width="1.1"/>`;
+    sizes.forEach((n, l) => {
+      for (let i = 0; i < n; i++) {
+        const x = X(l), y = Y(l, i), a = on(l, i), hid = l === 1 || l === 2;
+        if (a) s += `<circle cx="${x}" cy="${y}" r="14" fill="${hid ? pru : ink}" stroke="${bg}" stroke-width="2"/>` + (hid && train && p > 0 ? `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="10" fill="${bg}" font-weight="700">×${fx(1 / (1 - p), 1)}</text>` : '');
+        else s += `<circle cx="${x}" cy="${y}" r="14" fill="${bg}" stroke="${mute}" stroke-dasharray="3 3" stroke-width="1.5"/><path d="M${x - 6} ${y - 6}L${x + 6} ${y + 6}M${x + 6} ${y - 6}L${x - 6} ${y + 6}" stroke="${car}" stroke-width="2"/>`;
+      }
+      s += `<text x="${X(l)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${mute}">${['entrada', 'oculta 1', 'oculta 2', 'salida'][l]}</text>`;
+    });
+    svg.innerHTML = s;
+    const act = mask[1].concat(mask[2]).filter(Boolean).length;
+    $('d-out').innerHTML = train ? `Neuronas ocultas activas: <b>${act} de 14</b><br>Factor de reescala: 1/(1 − ${fx(p, 2)}) = <b>${p < 1 ? fx(1 / (1 - p), 2) : '∞'}</b>` : 'Inferencia: todas las neuronas activas y sin reescalar (Keras lo hace con <code>training=False</code>).';
+  }
+  $('d-new').addEventListener('click', () => { sample(); draw(); }); $('d-m').addEventListener('change', draw);
+  sample(); live($('fd').querySelector('.stage'), draw);
+}
+
+/* ---------- E. Early stopping ---------- */
+{
+  const sL = $('e-loss'), sF = $('e-fit'), EP = 3000, f0 = x => Math.sin(Math.PI * x);
+  const pat = range('e-pat', v => v, () => draw()), epv = range('e-ep', v => v, () => draw());
+  const grid = Array.from({ length: 81 }, (_, i) => -1 + i / 40);
+  let seed = 3, tr, va, rec, snaps;
+  function train() {
+    const r = rng(seed * 31 + 7);
+    tr = Array.from({ length: 12 }, () => { const x = r() * 2 - 1; return [x, f0(x) + 0.2 * randn(r)]; });
+    va = Array.from({ length: 80 }, () => { const x = r() * 2 - 1; return [x, f0(x) + 0.2 * randn(r)]; });
+    const net = new MLP([1, 24, 1], 'tanh', 'linear', seed + 11), X = tr.map(p => [p[0]]), Y = tr.map(p => p[1]);
+    const mse = P => P.reduce((s, p) => s + (net.predict([p[0]]) - p[1]) ** 2, 0) / P.length;
+    rec = []; snaps = [];
+    for (let e = 0; e <= EP; e++) {
+      if (e % 10 === 0) { rec.push([e, mse(tr), mse(va)]); snaps.push(grid.map(x => net.predict([x]))); }
+      net.step(X, Y, 0.01, 'adam');
+    }
+  }
+  function stopping() {
+    let best = Infinity, bestEp = 0, stop = null;
+    for (const [e, , v] of rec) { if (v < best - 1e-9) { best = v; bestEp = e; } else if (e - bestEp >= pat()) { stop = e; break; } }
+    return { best, bestEp, stop };
+  }
+  function draw() {
+    const { best, bestEp, stop } = stopping(), ep = epv(), k = Math.round(ep / 10);
+    const all = rec.flatMap(r => [r[1], r[2]]), lo = Math.max(1e-4, Math.min(...all) * 0.7), hi = Math.max(...all) * 1.4;
+    const vl = [{ x: bestEp, color: col('--car'), label: 'mejor' }, { x: ep, color: col('--ink'), dash: '2 3' }];
+    if (stop != null) vl.push({ x: stop, color: col('--mute'), label: 'parada', dy: 16 });
+    plot(sL, { x: [0, EP], y: [lo, hi], logy: true, xl: 'época', series: [{ pts: rec.map(r => [r[0], r[1]]), color: col('--ink') }, { pts: rec.map(r => [r[0], r[2]]), color: col('--car') }], vlines: vl });
+    const rr = plot(sF, { x: [-1, 1], y: [-2, 2], series: [{ pts: grid.map(x => [x, f0(x)]), color: col('--mute'), dash: '5 4' }, { pts: grid.map((x, i) => [x, snaps[k][i]]), color: col('--ink'), w: 2.6 }], dots: tr.map(p => ({ x: p[0], y: p[1], color: col('--car'), r: 5 })) });
+    sF.insertAdjacentHTML('beforeend', va.map(p => `<circle cx="${rr.sx(p[0])}" cy="${rr.sy(Math.max(-2, Math.min(2, p[1])))}" r="3" fill="none" stroke="${col('--pru')}" stroke-width="1.2"/>`).join(''));
+    const fin = rec[rec.length - 1];
+    $('e-out').innerHTML = `Mejor época: <b>${bestEp}</b> (ECM validación ${fx(best, 3)})<br>` + (stop != null ? `Con paciencia ${pat()} se detiene en la época <b>${stop}</b> y restaura la ${bestEp}.` : `Con paciencia ${pat()} no llega a detenerse.`) +
+      `<br>Sin detenerse, época ${EP}: entrenamiento ${fx(fin[1], 3)}, validación <b>${fx(fin[2], 3)}</b><br>Época mostrada abajo: ${ep}`;
+  }
+  $('e-new').addEventListener('click', () => { seed++; train(); draw(); });
+  train(); live($('fe').querySelector('.stage'), draw);
+}
+
+/* ---------- F. Batch Normalization ---------- */
+{
+  const svg = $('f-svg'), r = rng(12), Z = Array.from({ length: 64 }, () => randn(r));
+  const mu = range('f-mu', v => fx(v, 1), () => draw()), sd = range('f-s', v => fx(v, 1), () => draw()), ga = range('f-g', v => fx(v, 1), () => draw()), be = range('f-b', v => fx(v, 1), () => draw());
+  const stats = a => { const m = a.reduce((s, v) => s + v, 0) / a.length; return [m, Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / a.length)]; };
+  function draw() {
+    const x = Z.map(z => mu() + sd() * z), [m, s] = stats(x), xh = x.map(v => (v - m) / Math.sqrt(s * s + 1e-3)), y = xh.map(v => ga() * v + be());
+    const W = svg.clientWidth, H = svg.clientHeight, L = 16, R = W - 12, ph = (H - 30) / 3, sx = v => L + (v + 12) / 24 * (R - L);
+    const ink = col('--ink'), mute = col('--mute'), car = col('--car'), pru = col('--pru'), soft = col('--mute', .12), rule = col('--rule');
+    let s2 = '';
+    [[x, 'Entrada x', ink], [xh, 'Normalizada x̂ (media 0, desviación 1)', pru], [y, 'Salida γ·x̂ + β', car]].forEach(([d, lab, c], k) => {
+      const top = 6 + k * ph, base = top + ph - 22, bins = new Array(48).fill(0);
+      d.forEach(v => { const b = Math.floor((v + 12) / 0.5); if (b >= 0 && b < 48) bins[b]++; });
+      const mx = Math.max(12, ...bins), bw = (R - L) / 48;
+      s2 += `<rect x="${L}" y="${top}" width="${sx(-4) - L}" height="${base - top}" fill="${soft}"/><rect x="${sx(4)}" y="${top}" width="${R - sx(4)}" height="${base - top}" fill="${soft}"/>`;
+      bins.forEach((n, i) => { if (n) { const h = n / mx * (base - top - 18); s2 += `<rect x="${L + i * bw + 1}" y="${base - h}" width="${bw - 2}" height="${h}" fill="${c}" opacity=".85"/>`; } });
+      s2 += `<line x1="${L}" x2="${R}" y1="${base}" y2="${base}" stroke="${rule}"/><text x="${L + 4}" y="${top + 13}" font-size="13" font-weight="600" fill="${ink}">${lab}</text>`;
+      for (const t of [-8, -4, 0, 4, 8]) s2 += `<text x="${sx(t)}" y="${base + 14}" text-anchor="middle" font-size="11" fill="${mute}">${String(t).replace('-', '−')}</text>`;
+    });
+    svg.innerHTML = s2;
+    const sat = a => (a.filter(v => Math.abs(v) > 4).length / a.length * 100).toFixed(0);
+    const [ym, ys] = stats(y);
+    $('f-out').innerHTML = `Lote: media ${fx(m, 2)}, desv. ${fx(s, 2)}<br>Salida: media ${fx(ym, 2)}, desv. ${fx(ys, 2)}<br>En zona saturada: entrada <b>${sat(x)}&nbsp;%</b>, salida <b>${sat(y)}&nbsp;%</b>`;
+  }
+  live($('ff').querySelector('.stage'), draw);
+}
+}
+
+</script>
+</body>
+</html>

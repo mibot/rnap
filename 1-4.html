@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.4 Evaluación y Ajuste de Modelos</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/nb.css">
+
+</head>
+<body>
+<nav class="top"><a href="index.html">← Cuadernos del curso</a><span class="where">Unidad 1 · Redes Neuronales Profundas</span></nav>
+<main class="wrap">
+<header class="hero">
+<p class="kick">Cuaderno 1.4</p>
+<h1>Evaluación y Ajuste de Modelos</h1>
+<p class="lead">Cómo saber si un modelo funciona: métricas, sobreajuste y subajuste, particiones de validación, búsqueda de hiperparámetros y lectura de curvas de aprendizaje.</p>
+<p class="meta"><span>Subtemas 1.4.1, 1.4.2</span><span>Tiempo sugerido: 2 sesiones de 2 horas</span><span>Código: NumPy y Keras</span></p>
+<div class="dl"><a class="btn" href="ipynb/1-4.ipynb" download="1_4 Evaluación y Ajuste de Modelos.ipynb">Descargar notebook (.ipynb)</a><a class="btn ghost" id="colab" data-nbfile="ipynb/1-4.ipynb" target="_blank" rel="noopener" hidden>Abrir en Colab</a><small>Incluye el código y los ejercicios para Colab o Jupyter.</small></div>
+</header>
+</main>
+<div class="tocbar"><div class="wrap"><ul class="toc"><li><a href="#s1">1.4.1 Métricas</a></li><li><a href="#s2">1.4.2 Ajuste de hiperparámetros y curvas de aprendizaje</a></li><li><a href="#claves">Ideas clave</a></li><li><a href="#ejercicios">Ejercicios</a></li><li><a href="#refs">Referencias</a></li></ul></div></div>
+<main class="wrap">
+<section class="sec" id="s1">
+<h2><span class="n">1.4.1</span>Métricas, sobreajuste y validación</h2>
+<div class="read">
+<p>Una pérdida baja en entrenamiento no garantiza un buen modelo. Hace falta medir el desempeño con <strong>métricas</strong> que reflejen el costo real de los errores y sobre datos que el modelo <strong>no vio</strong> al entrenar.</p>
+
+<h3>Métricas de clasificación</h3>
+<p>Un clasificador binario produce un puntaje y lo compara con un <strong>umbral</strong>. Cada predicción cae en una de las cuatro celdas de la <strong>matriz de confusión</strong>: verdaderos positivos (VP), falsos positivos (FP), falsos negativos (FN) y verdaderos negativos (VN). De ella salen las métricas habituales:</p>
+$$\begin{aligned}\text{exactitud}&=\frac{VP+VN}{N}, & \text{precisión } P&=\frac{VP}{VP+FP},\\[4pt] \text{exhaustividad } R&=\frac{VP}{VP+FN}, & F_1&=\frac{2\,P\,R}{P+R}.\end{aligned}$$
+<p>La <strong>precisión</strong> responde «de lo que marqué como positivo, ¿cuánto lo era?»; la <strong>exhaustividad</strong> (recall o sensibilidad), «de los positivos reales, ¿cuántos encontré?». Subir el umbral suele aumentar la precisión y bajar la exhaustividad. La <strong>curva ROC</strong> recorre todos los umbrales graficando la tasa de verdaderos positivos contra la de falsos positivos; el área bajo ella (<strong>AUC</strong>) es la probabilidad de que un positivo al azar reciba un puntaje mayor que un negativo al azar, y no depende del umbral.</p>
+<div class="note"><p><strong>Cuidado con la exactitud en clases desbalanceadas.</strong> Si solo el 1 % de las transacciones son fraude, un modelo que responde siempre «no fraude» tiene 99 % de exactitud y no sirve para nada. En esos casos conviene mirar precisión, exhaustividad, F1 o la curva precisión–exhaustividad.</p></div>
+</div>
+
+<figure class="fig" id="fa">
+<div class="fig-h"><b>Umbral, matriz de confusión y curva ROC</b><span>Puntajes de 1000 casos de un clasificador binario (valores esperados)</span></div>
+<div class="fig-b">
+<div class="stage" style="display:grid;grid-template-rows:minmax(0,1.15fr) minmax(0,1fr);min-height:520px">
+<div style="position:relative"><svg id="a-dist" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Distribución de puntajes por clase"></svg></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-top:1px solid var(--rule)">
+<div style="position:relative"><svg id="a-roc" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Curva ROC"></svg></div>
+<div id="a-cm" style="padding:14px;display:flex;flex-direction:column;justify-content:center"></div>
+</div>
+</div>
+<div class="ctl">
+<label><span class="row"><span>Umbral</span> <output for="a-t"></output></span><input type="range" id="a-t" min="-3" max="5" step="0.05" value="0.75"></label>
+<label><span class="row"><span>Separación entre clases</span> <output for="a-d"></output></span><input type="range" id="a-d" min="0" max="4" step="0.1" value="1.5"></label>
+<label><span class="row"><span>Proporción de positivos</span> <output for="a-pi"></output></span><input type="range" id="a-pi" min="0.01" max="0.5" step="0.01" value="0.2"></label>
+<div class="readout full" id="a-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--pru)"></i>Negativos</span><span class="key"><i style="background:var(--car)"></i>Positivos</span>Todo lo que queda a la derecha del umbral se predice como positivo. Baja la proporción de positivos a 0.01 y observa cómo la exactitud sube mientras la precisión se desploma.</figcaption>
+</figure>
+
+<div class="read">
+<p>En <strong>regresión</strong> se usan el error cuadrático medio \(\mathrm{MSE}=\frac1n\sum(y_i-\hat y_i)^2\), su raíz \(\mathrm{RMSE}\) (en las unidades de \(y\)), el error absoluto medio \(\mathrm{MAE}\) (menos sensible a valores atípicos) y el coeficiente de determinación \(R^2 = 1-\frac{\sum(y_i-\hat y_i)^2}{\sum(y_i-\bar y)^2}\). En multiclase, las métricas por clase se promedian de forma <em>macro</em> (todas las clases pesan igual) o <em>ponderada</em> (según su frecuencia).</p>
+
+<h3>Sobreajuste y subajuste</h3>
+<p>La <strong>capacidad</strong> de un modelo es la variedad de funciones que puede representar. Con poca capacidad el modelo no captura la estructura de los datos: error alto en entrenamiento y en validación (<strong>subajuste</strong>, alto sesgo). Con demasiada capacidad para la cantidad de datos, aprende también el ruido: error de entrenamiento muy bajo y de validación alto (<strong>sobreajuste</strong>, alta varianza). El objetivo es la zona intermedia, y las técnicas del cuaderno 1.3 permiten usar modelos grandes sin caer en el sobreajuste.</p>
+</div>
+
+<figure class="fig" id="fb">
+<div class="fig-h"><b>Capacidad frente a error</b><span>Polinomios de distinto grado sobre 20 puntos de \(\sin(\pi x)\) con ruido</span></div>
+<div class="fig-b">
+<div class="stage"><svg id="b-svg" aria-label="Ajuste polinómico según el grado"></svg></div>
+<div class="ctl">
+<label><span class="row"><span>Grado del polinomio</span> <output for="b-g"></output></span><input type="range" id="b-g" min="1" max="15" step="1" value="1"></label>
+<div class="btns"><button type="button" class="ghost" id="b-new">Nuevos datos</button></div>
+<div class="readout full" id="b-out" aria-live="polite"></div>
+<div class="full" style="position:relative;height:140px"><svg id="b-err" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Error según el grado"></svg></div>
+</div>
+</div>
+<figcaption class="cap">Abajo a la derecha: error de entrenamiento (tinta) y de validación (carmín) para cada grado, en escala logarítmica. La validación forma la típica curva en U.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Entrenamiento, validación y prueba</h3>
+<p>Los datos se dividen en tres partes con papeles distintos:</p>
+<ul>
+<li><strong>Entrenamiento</strong>: ajusta los parámetros (pesos).</li>
+<li><strong>Validación</strong>: elige hiperparámetros, arquitectura y época de parada. Como se consulta muchas veces, el modelo termina «adaptado» a ella.</li>
+<li><strong>Prueba</strong>: se usa <em>una sola vez</em>, al final, para reportar el desempeño esperado en datos nuevos.</li>
+</ul>
+<p>Proporciones comunes son 60/20/20 o 80/10/10; con millones de ejemplos basta un porcentaje pequeño para validación y prueba. Si hay pocos datos, la <strong>validación cruzada de \(k\) pliegues</strong> rota el papel de validación entre \(k\) partes y promedia los resultados. En clasificación desbalanceada las particiones deben ser <em>estratificadas</em>; en series de tiempo, respetar el orden temporal. Cualquier transformación que aprende de los datos (escalado, imputación, selección de variables) se ajusta solo con entrenamiento: hacerlo con todo el conjunto es <strong>fuga de datos</strong> y produce métricas optimistas.</p>
+</div>
+
+<figure class="fig" id="fc">
+<div class="fig-h"><b>Validación cruzada de \(k\) pliegues</b><span>La partición de prueba queda aparte durante todo el proceso</span></div>
+<div class="fig-b">
+<div class="stage" style="min-height:300px"><svg id="c-svg" aria-label="Esquema de validación cruzada"></svg></div>
+<div class="ctl">
+<label><span class="row"><span>Número de pliegues \(k\)</span> <output for="c-k"></output></span><input type="range" id="c-k" min="2" max="10" step="1" value="5"></label>
+<label><span class="row"><span>Fracción para prueba</span> <output for="c-t"></output></span><input type="range" id="c-t" min="0.1" max="0.3" step="0.05" value="0.2"></label>
+<div class="readout full" id="c-out"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--pru)"></i>Entrenamiento</span><span class="key"><i style="background:var(--car)"></i>Validación</span><span class="key"><i style="background:var(--mute)"></i>Prueba</span>Cada fila es un entrenamiento completo. El resultado de la validación cruzada es la media (y la desviación) de las \(k\) evaluaciones.</figcaption>
+</figure>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy (clasificación)"><code class="language-python">import numpy as np
+
+rng = np.random.default_rng(0)
+y = (rng.random(1000) &lt; 0.2).astype(int)                     # 20 % positivos
+puntaje = rng.normal(loc=1.5 * y, scale=1.0)                  # los positivos puntúan más alto
+
+def matriz_confusion(y, y_hat):
+    vp = np.sum((y == 1) &amp; (y_hat == 1)); fp = np.sum((y == 0) &amp; (y_hat == 1))
+    fn = np.sum((y == 1) &amp; (y_hat == 0)); vn = np.sum((y == 0) &amp; (y_hat == 0))
+    return vp, fp, fn, vn
+
+for umbral in [0.0, 0.75, 1.5]:
+    vp, fp, fn, vn = matriz_confusion(y, (puntaje &gt; umbral).astype(int))
+    exactitud = (vp + vn) / len(y)
+    precision = vp / (vp + fp)
+    exhaustividad = vp / (vp + fn)                            # recall o sensibilidad
+    f1 = 2 * precision * exhaustividad / (precision + exhaustividad)
+    print(f&quot;umbral {umbral:4.2f}  VP={vp:3d} FP={fp:3d} FN={fn:3d} VN={vn:3d}  &quot;
+          f&quot;exactitud {exactitud:.3f}  precisión {precision:.3f}  exhaustividad {exhaustividad:.3f}  F1 {f1:.3f}&quot;)
+
+# Curva ROC y AUC (regla del trapecio)
+umbrales = np.sort(np.unique(puntaje))[::-1]
+tpr = np.array([np.mean(puntaje[y == 1] &gt;= u) for u in umbrales])
+fpr = np.array([np.mean(puntaje[y == 0] &gt;= u) for u in umbrales])
+auc = np.trapezoid(np.r_[0, tpr, 1], np.r_[0, fpr, 1])
+print(f&quot;AUC = {auc:.3f}&quot;)</code></pre><pre data-tab="scikit-learn"><code class="language-python">from sklearn.metrics import (confusion_matrix, classification_report, roc_auc_score,
+                             mean_squared_error, mean_absolute_error, r2_score)
+
+print(confusion_matrix(y, puntaje &gt; 0.75))          # [[VN FP] [FN VP]]
+print(classification_report(y, puntaje &gt; 0.75, digits=3))
+print(&quot;AUC:&quot;, round(roc_auc_score(y, puntaje), 3))
+
+# Métricas de regresión
+y_real = np.array([3.0, -0.5, 2.0, 7.0]); y_pred = np.array([2.5, 0.0, 2.0, 8.0])
+mse = mean_squared_error(y_real, y_pred)
+print(f&quot;MSE {mse:.3f}  RMSE {np.sqrt(mse):.3f}  MAE {mean_absolute_error(y_real, y_pred):.3f}  &quot;
+      f&quot;R² {r2_score(y_real, y_pred):.3f}&quot;)</code></pre></div>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="Particiones"><code class="language-python">import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+X, y = make_classification(n_samples=2000, n_features=20, n_informative=6, weights=[0.8], random_state=0)
+
+# 60 % entrenamiento, 20 % validación, 20 % prueba, conservando la proporción de clases
+X_tmp, X_te, y_tmp, y_te = train_test_split(X, y, test_size=0.2, stratify=y, random_state=0)
+X_tr, X_va, y_tr, y_va = train_test_split(X_tmp, y_tmp, test_size=0.25, stratify=y_tmp, random_state=0)
+print(len(X_tr), len(X_va), len(X_te), &quot;  proporción de positivos:&quot;, y_tr.mean().round(3), y_va.mean().round(3), y_te.mean().round(3))
+
+# El escalador se ajusta SOLO con entrenamiento: usar validación o prueba sería fuga de datos
+esc = StandardScaler().fit(X_tr)
+X_tr, X_va, X_te = esc.transform(X_tr), esc.transform(X_va), esc.transform(X_te)</code></pre><pre data-tab="Validación cruzada"><code class="language-python">import keras
+from keras import layers
+from sklearn.model_selection import StratifiedKFold
+
+def crear_modelo():
+    m = keras.Sequential([keras.Input(shape=(20,)), layers.Dense(32, activation=&quot;relu&quot;),
+                          layers.Dense(1, activation=&quot;sigmoid&quot;)])
+    m.compile(optimizer=keras.optimizers.Adam(1e-3), loss=&quot;binary_crossentropy&quot;, metrics=[&quot;accuracy&quot;])
+    return m
+
+X_cv = np.concatenate([X_tr, X_va]); y_cv = np.concatenate([y_tr, y_va])   # la prueba no se toca
+resultados = []
+for k, (i_tr, i_va) in enumerate(StratifiedKFold(n_splits=5, shuffle=True, random_state=0).split(X_cv, y_cv)):
+    keras.utils.set_random_seed(k)
+    m = crear_modelo()
+    m.fit(X_cv[i_tr], y_cv[i_tr], epochs=20, batch_size=64, verbose=0)
+    resultados.append(m.evaluate(X_cv[i_va], y_cv[i_va], verbose=0)[1])
+    print(f&quot;pliegue {k + 1}: exactitud {resultados[-1]:.3f}&quot;)
+print(f&quot;media {np.mean(resultados):.3f} ± {np.std(resultados):.3f}&quot;)</code></pre><pre data-tab="NumPy (capacidad)"><code class="language-python">import numpy as np
+
+rng = np.random.default_rng(1)
+f = lambda x: np.sin(np.pi * x)
+xg_tr = rng.uniform(-1, 1, 20); yg_tr = f(xg_tr) + rng.normal(0, 0.25, 20)
+xg_va = rng.uniform(-1, 1, 200); yg_va = f(xg_va) + rng.normal(0, 0.25, 200)
+
+for grado in [1, 3, 5, 9, 15]:
+    c = np.polynomial.polynomial.polyfit(xg_tr, yg_tr, grado)
+    pred = lambda x: np.polynomial.polynomial.polyval(x, c)
+    e_tr, e_va = np.mean((pred(xg_tr) - yg_tr) ** 2), np.mean((pred(xg_va) - yg_va) ** 2)
+    diag = &quot;subajuste&quot; if e_tr &gt; 0.1 else (&quot;sobreajuste&quot; if e_va &gt; 2 * e_tr + 0.05 else &quot;adecuado&quot;)
+    print(f&quot;grado {grado:2d}   ECM entrenamiento {e_tr:.3f}   ECM validación {e_va:9.3f}   -&gt; {diag}&quot;)</code></pre></div>
+</section>
+
+<section class="sec" id="s2">
+<h2><span class="n">1.4.2</span>Ajuste de hiperparámetros y curvas de aprendizaje</h2>
+<div class="read">
+<p>Los <strong>hiperparámetros</strong> son las decisiones que no aprende el descenso del gradiente: tasa de aprendizaje, tamaño del lote, número de épocas, número de capas y neuronas, tasa de dropout, weight decay, optimizador. Se eligen comparando el desempeño en validación. Algunas reglas prácticas:</p>
+<ul>
+<li>Empezar por la <strong>tasa de aprendizaje</strong>, que suele ser la más influyente; luego tamaño del modelo y regularización.</li>
+<li>Muestrear en <strong>escala logarítmica</strong> los hiperparámetros que varían en órdenes de magnitud (\(\eta\), \(\lambda\)).</li>
+<li>Preferir la <strong>búsqueda aleatoria</strong> a la búsqueda en rejilla (Bergstra y Bengio, 2012): con el mismo presupuesto, prueba muchos más valores distintos de cada hiperparámetro, y eso importa cuando solo unos pocos influyen de verdad.</li>
+<li>Con presupuesto mayor, la <strong>optimización bayesiana</strong> o <strong>Hyperband</strong> (disponibles en KerasTuner y Optuna) concentran los ensayos en las zonas prometedoras y abandonan pronto las configuraciones malas.</li>
+</ul>
+</div>
+
+<figure class="fig" id="fd">
+<div class="fig-h"><b>Rejilla frente a búsqueda aleatoria</b><span>Exactitud de validación simulada: depende mucho de \(\eta\) y poco del dropout</span></div>
+<div class="fig-b">
+<div class="stage" id="d-stage" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:340px">
+<div style="position:relative"><canvas id="d-grid" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Búsqueda en rejilla"></canvas></div>
+<div style="position:relative;border-left:1px solid var(--rule)"><canvas id="d-rand" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Búsqueda aleatoria"></canvas></div>
+</div>
+<div class="ctl">
+<label>Ensayos disponibles<select id="d-n"><option value="4">4</option><option value="9" selected>9</option><option value="16">16</option><option value="25">25</option></select></label>
+<div class="btns"><button type="button" id="d-new">Nuevo sorteo</button><button type="button" class="ghost" id="d-100">Simular 1000 sorteos</button></div>
+<div class="readout full" id="d-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap">Eje horizontal: \(\log_{10}\eta\) de −5 a −1; eje vertical: dropout de 0 a 0.6. Las marcas bajo cada panel son los valores distintos de \(\eta\) que se probaron: la rejilla solo explora \(\sqrt{n}\) de ellos.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Curvas de aprendizaje</h3>
+<p>Graficar la pérdida de entrenamiento y la de validación a lo largo de las épocas (o en función del tamaño del conjunto de entrenamiento) es la herramienta de diagnóstico más útil. Cada forma típica sugiere una acción distinta:</p>
+</div>
+
+<figure class="fig" id="fe">
+<div class="fig-h"><b>Diagnóstico con curvas de aprendizaje</b><span>Curvas sintéticas que imitan los casos típicos</span></div>
+<div class="fig-b">
+<div class="stage"><svg id="e-svg" aria-label="Curvas de aprendizaje del escenario elegido"></svg></div>
+<div class="ctl">
+<label>Escenario<select id="e-s">
+<option value="bien">Buen ajuste</option>
+<option value="sub">Subajuste (alto sesgo)</option>
+<option value="sobre" selected>Sobreajuste (alta varianza)</option>
+<option value="alta">Tasa de aprendizaje demasiado alta</option>
+<option value="baja">Tasa de aprendizaje demasiado baja</option>
+<option value="val">Validación por debajo de entrenamiento</option>
+</select></label>
+<div class="readout full" id="e-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--ink)"></i>Entrenamiento</span><span class="key"><i style="background:var(--car)"></i>Validación</span>Las curvas son ilustrativas, no salen de un entrenamiento real. Las de la celda de código sí.</figcaption>
+</figure>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="Búsqueda aleatoria (Keras)"><code class="language-python">import numpy as np
+import keras
+from keras import layers
+
+rng = np.random.default_rng(0)
+def muestrear():
+    return {&quot;lr&quot;: 10 ** rng.uniform(-4, -1),            # escala logarítmica
+            &quot;unidades&quot;: int(rng.choice([16, 32, 64, 128])),
+            &quot;dropout&quot;: float(rng.uniform(0, 0.5))}
+
+def evaluar(h):
+    keras.utils.set_random_seed(0)
+    m = keras.Sequential([keras.Input(shape=(20,)), layers.Dense(h[&quot;unidades&quot;], activation=&quot;relu&quot;),
+                          layers.Dropout(h[&quot;dropout&quot;]), layers.Dense(1, activation=&quot;sigmoid&quot;)])
+    m.compile(optimizer=keras.optimizers.Adam(h[&quot;lr&quot;]), loss=&quot;binary_crossentropy&quot;, metrics=[&quot;accuracy&quot;])
+    m.fit(X_tr, y_tr, epochs=15, batch_size=64, verbose=0)
+    return m.evaluate(X_va, y_va, verbose=0)[1]          # se elige con VALIDACIÓN, nunca con prueba
+
+ensayos = []
+for i in range(8):
+    h = muestrear(); acc = evaluar(h); ensayos.append((acc, h))
+    print(f&quot;ensayo {i + 1}: lr={h[&#x27;lr&#x27;]:.1e} unidades={h[&#x27;unidades&#x27;]:3d} dropout={h[&#x27;dropout&#x27;]:.2f} -&gt; val {acc:.3f}&quot;)
+mejor = max(ensayos, key=lambda t: t[0])
+print(&quot;mejor configuración:&quot;, mejor[1], f&quot;(val {mejor[0]:.3f})&quot;)</code></pre><pre data-tab="Curvas de aprendizaje"><code class="language-python">import matplotlib.pyplot as plt
+
+keras.utils.set_random_seed(0)
+m = keras.Sequential([keras.Input(shape=(20,)), layers.Dense(256, activation=&quot;relu&quot;),
+                      layers.Dense(256, activation=&quot;relu&quot;), layers.Dense(1, activation=&quot;sigmoid&quot;)])
+m.compile(optimizer=keras.optimizers.Adam(1e-3), loss=&quot;binary_crossentropy&quot;)
+hist = m.fit(X_tr[:300], y_tr[:300], validation_data=(X_va, y_va), epochs=60, batch_size=32, verbose=0)
+
+plt.figure(figsize=(7, 3.6))
+plt.plot(hist.history[&quot;loss&quot;], label=&quot;entrenamiento&quot;)
+plt.plot(hist.history[&quot;val_loss&quot;], label=&quot;validación&quot;)
+plt.xlabel(&quot;época&quot;); plt.ylabel(&quot;pérdida&quot;); plt.legend(); plt.grid(alpha=.3)
+plt.title(&quot;Red grande con 300 ejemplos: la brecha crece (sobreajuste)&quot;)
+plt.show()
+mejor_epoca = int(np.argmin(hist.history[&quot;val_loss&quot;]))
+print(&quot;mejor época según validación:&quot;, mejor_epoca + 1)</code></pre></div>
+</section>
+
+<section class="sec" id="claves">
+<h2>Ideas clave</h2>
+<div class="take read"><ul>
+<li>La métrica se elige según el costo de cada tipo de error; con clases desbalanceadas la exactitud engaña.</li>
+<li>El umbral mueve el equilibrio entre precisión y exhaustividad; la AUC resume el desempeño en todos los umbrales.</li>
+<li>Subajuste: ambos errores altos. Sobreajuste: entrenamiento bajo y validación alta.</li>
+<li>Entrenamiento ajusta pesos, validación elige hiperparámetros, prueba se usa una sola vez. Todo preprocesamiento se ajusta solo con entrenamiento.</li>
+<li>La búsqueda aleatoria en escala logarítmica rinde más que la rejilla con el mismo presupuesto.</li>
+<li>Las curvas de aprendizaje indican si hace falta más capacidad, más regularización, más datos u otra tasa de aprendizaje.</li>
+</ul></div>
+</section>
+
+<section class="sec" id="ejercicios">
+<h2>Ejercicios</h2>
+<ol class="ex read">
+<li>Un test médico tiene 95 % de sensibilidad y 90 % de especificidad, y la enfermedad afecta al 2 % de la población. Calcula la precisión del test (probabilidad de estar enfermo si el test da positivo). Verifícalo con el interactivo ajustando separación y proporción.<span class="lvl">Intermedio</span></li>
+<li>Explica por qué la AUC no cambia al aplicar una transformación monótona creciente a los puntajes.<span class="lvl">Básico</span></li>
+<li>En la búsqueda aleatoria, dos configuraciones quedaron por debajo de 0.5 de exactitud aunque el 80 % de los ejemplos es negativo. ¿Qué exactitud obtiene el clasificador trivial? ¿Qué te dice eso de esas configuraciones?<span class="lvl">Básico</span></li>
+<li>Modifica la celda de particiones para ajustar el <code>StandardScaler</code> con todos los datos antes de dividir. ¿Cambia la exactitud de prueba? Discute por qué la fuga de datos importa más con transformaciones como la selección de variables.<span class="lvl">Intermedio</span></li>
+<li>Repite la búsqueda aleatoria con 20 ensayos y grafica la exactitud de validación frente a \(\log_{10}\eta\) y frente al dropout. ¿Qué hiperparámetro importa más?<span class="lvl">Intermedio</span></li>
+<li>Construye la curva de aprendizaje en función del tamaño del conjunto de entrenamiento (100, 200, 400, 800, 1200 ejemplos) para la red de la última celda. ¿Ayudaría conseguir más datos?<span class="lvl">Avanzado</span></li>
+</ol>
+</section>
+
+<section class="sec" id="refs">
+<h2>Referencias</h2>
+<ul class="refs read">
+<li>Goodfellow, I., Bengio, Y. y Courville, A. (2016). <em>Deep Learning</em>. MIT Press. Capítulos 5.2–5.3 y 11.</li>
+<li>Géron, A. (2022). <em>Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow</em> (3.ª ed.). Capítulos 2, 3 y 10.</li>
+<li>Bergstra, J. y Bengio, Y. (2012). Random search for hyper-parameter optimization. <em>JMLR</em>, 13, 281–305.</li>
+<li>Zhang, A. et al. (2023). <em>Dive into Deep Learning</em>, secciones 3.6–3.7 y capítulo 19. <a href="https://d2l.ai">d2l.ai</a></li>
+</ul>
+</section>
+<footer class="foot"><a href="1-3.html">← 1.3 Optimización y Regularización</a><a href="index.html">Todos los cuadernos →</a></footer></main>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="vendor/highlight.min.js"></script>
+<script src="assets/nb.js"></script>
+<script>
+{
+const { ctx, live, range, col, rgb, plot, fx, rng, randn, Phi, ridge, poly } = NB;
+const $ = id => document.getElementById(id);
+
+/* ---------- A. Umbral, matriz de confusión y ROC ---------- */
+{
+  const sD = $('a-dist'), sR = $('a-roc');
+  const tv = range('a-t', v => fx(v, 2), () => draw()), dv = range('a-d', v => fx(v, 1), () => draw()), pv = range('a-pi', v => fx(v, 2), () => draw());
+  const npdf = (x, m) => Math.exp(-0.5 * (x - m) ** 2) / Math.sqrt(2 * Math.PI);
+  function draw() {
+    const t = tv(), d = dv(), pi = pv(), N = 1000, P = pi * N, Nn = N - P;
+    const tpr = 1 - Phi(t - d), fpr = 1 - Phi(t);
+    const VP = P * tpr, FN = P - VP, FP = Nn * fpr, VN = Nn - FP;
+    const xs = Array.from({ length: 241 }, (_, i) => -4 + i * 0.05);
+    const neg = xs.map(x => [x, (1 - pi) * npdf(x, 0)]), pos = xs.map(x => [x, pi * npdf(x, d)]);
+    const ymax = Math.max((1 - pi), pi) * 0.42;
+    const r = plot(sD, { x: [-4, 8], y: [0, ymax], xl: 'puntaje del clasificador', series: [{ pts: neg, color: col('--pru'), area: true }, { pts: pos, color: col('--car'), area: true }], vlines: [{ x: t, color: col('--ink'), dash: '0', label: 'umbral' }] });
+    sD.insertAdjacentHTML('afterbegin', `<rect x="${r.sx(t)}" y="${r.m.t}" width="${Math.max(0, r.W - r.m.r - r.sx(t))}" height="${r.H - r.m.t - r.m.b}" fill="${col('--ink', .05)}"/>`);
+    const ts = Array.from({ length: 161 }, (_, i) => 8 - i * 0.075);
+    const rr = plot(sR, { x: [0, 1], y: [0, 1], xl: 'tasa de falsos positivos', series: [{ pts: [[0, 0], [1, 1]], color: col('--mute'), dash: '4 4', w: 1.2 }, { pts: [[0, 0]].concat(ts.map(u => [1 - Phi(u), 1 - Phi(u - d)])).concat([[1, 1]]), color: col('--car') }], dots: [{ x: fpr, y: tpr, color: col('--ink') }] });
+    const auc = Phi(d / Math.SQRT2);
+    sR.insertAdjacentHTML('beforeend', `<text x="${rr.sx(0.97)}" y="${rr.sy(0.08)}" text-anchor="end" font-size="13" font-weight="600" fill="${col('--ink')}">AUC = ${fx(auc, 3)}</text><text x="${rr.m.l + 4}" y="${rr.m.t + 12}" font-size="12" fill="${col('--mute')}">tasa de verdaderos positivos</text>`);
+    const c = v => Math.round(v);
+    const cell = (v, lab, good) => `<div style="padding:10px 8px;border-radius:6px;background:${good ? 'var(--pruS)' : 'var(--carS)'};text-align:center"><div style="font-size:12px;color:var(--mute)">${lab}</div><b style="font-size:22px;font-variant-numeric:tabular-nums">${c(v)}</b></div>`;
+    $('a-cm').innerHTML = `<div style="display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;font-size:13px">
+      <span></span><span style="text-align:center;color:var(--mute)">pred. +</span><span style="text-align:center;color:var(--mute)">pred. −</span>
+      <span style="color:var(--mute)">real +</span>${cell(VP, 'VP', 1)}${cell(FN, 'FN', 0)}
+      <span style="color:var(--mute)">real −</span>${cell(FP, 'FP', 0)}${cell(VN, 'VN', 1)}</div>`;
+    const acc = (VP + VN) / N, prec = VP + FP > 0 ? VP / (VP + FP) : 0, rec = tpr, f1 = prec + rec > 0 ? 2 * prec * rec / (prec + rec) : 0;
+    $('a-out').innerHTML = `Exactitud: <b>${fx(acc, 3)}</b><br>Precisión: <b>${fx(prec, 3)}</b><br>Exhaustividad: <b>${fx(rec, 3)}</b><br>Especificidad: ${fx(1 - fpr, 3)}<br>F1: <b>${fx(f1, 3)}</b><br>Exactitud de responder siempre «negativo»: ${fx(1 - pi, 2)}`;
+  }
+  live($('fa').querySelector('.stage'), draw);
+}
+
+/* ---------- B. Capacidad frente a error ---------- */
+{
+  const svg = $('b-svg'), se = $('b-err'), f0 = x => Math.sin(Math.PI * x);
+  let seed = 1, tr, va, errs;
+  const gv = range('b-g', v => v, () => draw());
+  const fit = g => ridge(tr.map(p => poly(p[0], g)), tr.map(p => p[1]), 1e-12);
+  const pred = (w, x) => w.reduce((s, c, k) => s + c * x ** k, 0);
+  const mse = (w, P) => P.reduce((s, p) => s + (pred(w, p[0]) - p[1]) ** 2, 0) / P.length;
+  function data() {
+    const r = rng(seed * 13 + 5);
+    tr = Array.from({ length: 20 }, () => { const x = r() * 2 - 1; return [x, f0(x) + 0.25 * randn(r)]; });
+    va = Array.from({ length: 100 }, () => { const x = r() * 2 - 1; return [x, f0(x) + 0.25 * randn(r)]; });
+    errs = []; for (let g = 1; g <= 15; g++) { const w = fit(g); errs.push([g, mse(w, tr), mse(w, va)]); }
+  }
+  function draw() {
+    const g = gv(), w = fit(g), xs = Array.from({ length: 301 }, (_, i) => -1 + i / 150);
+    const r = plot(svg, { x: [-1, 1], y: [-2.2, 2.2], xl: 'x', series: [{ pts: xs.map(x => [x, f0(x)]), color: col('--mute'), dash: '5 4' }, { pts: xs.map(x => [x, pred(w, x)]), color: col('--ink'), w: 2.6 }], dots: tr.map(p => ({ x: p[0], y: p[1], color: col('--car') })) });
+    svg.insertAdjacentHTML('beforeend', va.map(p => `<circle cx="${r.sx(p[0])}" cy="${r.sy(Math.max(-2.2, Math.min(2.2, p[1])))}" r="3" fill="none" stroke="${col('--pru')}" stroke-width="1.2"/>`).join(''));
+    const [, et, ev] = errs[g - 1], best = errs.reduce((a, b) => b[2] < a[2] ? b : a);
+    const diag = g < best[0] && ev > best[2] * 1.3 ? 'Subajuste: el modelo es demasiado simple.' : g > best[0] && ev > best[2] * 1.3 ? 'Sobreajuste: el modelo sigue el ruido.' : 'Zona adecuada.';
+    $('b-out').innerHTML = `ECM entrenamiento: <b>${fx(et, 3)}</b><br>ECM validación: <b>${ev > 100 ? ev.toExponential(1) : fx(ev, 3)}</b><br>Mejor grado por validación: ${best[0]}<br><b>${diag}</b>`;
+    const lo = Math.min(...errs.map(e => e[1])) * 0.6, hi = Math.min(Math.max(...errs.map(e => e[2])) * 2, 1e4);
+    plot(se, { x: [1, 15], y: [Math.max(lo, 1e-3), Math.max(hi, 1)], logy: true, series: [{ pts: errs.map(e => [e[0], e[1]]), color: col('--ink'), w: 1.8 }, { pts: errs.map(e => [e[0], e[2]]), color: col('--car'), w: 1.8 }], vlines: [{ x: g, color: col('--ink') }] });
+  }
+  $('b-new').addEventListener('click', () => { seed++; data(); draw(); });
+  data(); live($('fb').querySelector('.stage'), draw);
+}
+
+/* ---------- C. Validación cruzada ---------- */
+{
+  const svg = $('c-svg'), kv = range('c-k', v => v, () => draw()), tv = range('c-t', v => fx(v, 2), () => draw());
+  function draw() {
+    const k = kv(), t = tv(), W = svg.clientWidth, H = svg.clientHeight, narrow = W < 520;
+    const L = narrow ? 64 : 84, R = W - 12, top = 16, rowH = Math.min(30, (H - top - 10) / (k + 1)), gap = 6, wTest = (R - L) * t, wCV = R - L - wTest - 8;
+    const pru = col('--pru'), car = col('--car'), mute = col('--mute'), ink = col('--ink'), bg = col('--bg');
+    let s = '';
+    for (let i = 0; i < k; i++) {
+      const y = top + i * (rowH + gap) + 18;
+      s += `<text x="${L - 10}" y="${y + rowH / 2 + 4}" text-anchor="end" font-size="13" fill="${ink}">Ronda ${i + 1}</text>`;
+      for (let j = 0; j < k; j++) { const x = L + j * wCV / k; s += `<rect x="${x + 1}" y="${y}" width="${wCV / k - 2}" height="${rowH}" rx="3" fill="${i === j ? car : pru}" opacity="${i === j ? 1 : .8}"/>`; }
+      s += `<rect x="${L + wCV + 8}" y="${y}" width="${wTest}" height="${rowH}" rx="3" fill="${mute}" opacity=".35"/>`;
+    }
+    s += `<text x="${L}" y="${top + 4}" font-size="12" fill="${mute}">datos de desarrollo (entrenamiento + validación)</text><text x="${L + wCV + 8}" y="${top + 4}" font-size="12" fill="${mute}">${narrow ? 'prueba' : 'prueba (intocable)'}</text>`;
+    svg.innerHTML = s;
+    const dev = 1 - t;
+    $('c-out').innerHTML = `Cada ronda entrena con <b>${fx(dev * (k - 1) / k * 100, 0)}&nbsp;%</b> del total y valida con <b>${fx(dev / k * 100, 0)}&nbsp;%</b>.<br>Se entrenan ${k} modelos; el costo crece con  k.`;
+  }
+  live($('fc').querySelector('.stage'), draw);
+}
+
+/* ---------- D. Rejilla frente a búsqueda aleatoria ---------- */
+{
+  const cg = $('d-grid'), cr = $('d-rand');
+  const F = (l, d) => 0.55 + 0.4 * Math.exp(-(((l + 2.7) / 0.45) ** 2)) - 0.06 * ((d - 0.25) / 0.35) ** 2;
+  let r = rng(4), rand = [], sim = '';
+  const n = () => +$('d-n').value;
+  function sample() { rand = Array.from({ length: n() }, () => [-5 + 4 * r(), 0.6 * r()]); }
+  function gridPts() { const m = Math.round(Math.sqrt(n())), out = []; for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) out.push([-5 + (i + 0.5) * 4 / m, (j + 0.5) * 0.6 / m]); return out; }
+  function panel(cv, pts, title) {
+    const { g, W, H } = ctx(cv), pad = { l: 8, r: 8, t: 26, b: 26 }, w = W - pad.l - pad.r, h = H - pad.t - pad.b;
+    const X = l => pad.l + (l + 5) / 4 * w, Y = d => pad.t + (1 - d / 0.6) * h;
+    const bg = rgb('--bg'), cc = rgb('--car'), res = 3, iw = Math.ceil(w / res), ih = Math.ceil(h / res);
+    const off = document.createElement('canvas'); off.width = iw; off.height = ih; const og = off.getContext('2d'), img = og.createImageData(iw, ih);
+    for (let j = 0; j < ih; j++) for (let i = 0; i < iw; i++) { const a = Math.max(0, (F(-5 + (i + .5) / iw * 4, 0.6 * (1 - (j + .5) / ih)) - 0.45) / 0.5) * 0.6, k = (j * iw + i) * 4; for (let c = 0; c < 3; c++) img.data[k + c] = bg[c] + (cc[c] - bg[c]) * a; img.data[k + 3] = 255; }
+    og.putImageData(img, 0, 0); g.drawImage(off, pad.l, pad.t, w, h);
+    const best = pts.reduce((a, p) => F(...p) > F(...a) ? p : a, pts[0]);
+    for (const p of pts) { g.beginPath(); g.arc(X(p[0]), Y(p[1]), p === best ? 8 : 5, 0, 7); g.fillStyle = p === best ? col('--car') : col('--ink'); g.fill(); g.strokeStyle = col('--bg'); g.lineWidth = 2; g.stroke(); }
+    g.strokeStyle = col('--ink'); g.lineWidth = 2;
+    for (const p of pts) { g.beginPath(); g.moveTo(X(p[0]), H - pad.b + 4); g.lineTo(X(p[0]), H - pad.b + 14); g.stroke(); }
+    g.fillStyle = col('--ink'); g.font = '600 14px Literata, serif'; g.fillText(`${title} · mejor ${F(...best).toFixed(3)}`, pad.l + 2, 17);
+    return { best: F(...best), distinct: new Set(pts.map(p => p[0].toFixed(4))).size };
+  }
+  function draw() {
+    const a = panel(cg, gridPts(), 'Rejilla'), b = panel(cr, rand, 'Aleatoria');
+    $('d-out').innerHTML = `Valores distintos de η probados: rejilla <b>${a.distinct}</b>, aleatoria <b>${b.distinct}</b><br>Mejor exactitud: rejilla <b>${fx(a.best, 3)}</b>, aleatoria <b>${fx(b.best, 3)}</b><br>Óptimo real: ${fx(F(-2.7, 0.25), 3)}` + (sim ? `<br><br>${sim}` : '');
+  }
+  $('d-new').addEventListener('click', () => { sample(); draw(); });
+  $('d-100').addEventListener('click', () => {
+    const gb = Math.max(...gridPts().map(p => F(...p))); let win = 0, sum = 0;
+    for (let k = 0; k < 1000; k++) { let b = -1; for (let i = 0; i < n(); i++) b = Math.max(b, F(-5 + 4 * r(), 0.6 * r())); sum += b; if (b > gb) win++; }
+    sim = `En 1000 sorteos con ${n()} ensayos, la aleatoria supera a la rejilla <b>${(win / 10).toFixed(1)}&nbsp;%</b> de las veces (media ${fx(sum / 1000, 3)} frente a ${fx(gb, 3)}).`;
+    draw();
+  });
+  $('d-n').addEventListener('change', () => { sim = ''; sample(); draw(); });
+  const mq = () => { $('d-stage').style.gridTemplateColumns = $('d-stage').clientWidth < 560 ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1fr)'; $('d-stage').style.minHeight = $('d-stage').clientWidth < 560 ? '560px' : '340px'; };
+  sample(); live($('fd').querySelector('.stage'), () => { mq(); draw(); });
+}
+
+/* ---------- E. Curvas de aprendizaje ---------- */
+{
+  const svg = $('e-svg'), E = Array.from({ length: 60 }, (_, i) => i + 1);
+  const r = rng(8), N1 = E.map(() => randn(r)), N2 = E.map(() => randn(r));
+  const S = {
+    bien: [e => 0.12 + 0.6 * Math.exp(-e / 8), e => 0.16 + 0.6 * Math.exp(-e / 8), 0.008,
+      'Ambas pérdidas bajan y se estabilizan con una brecha pequeña.', 'Nada urgente: guardar el modelo de la mejor época de validación y evaluarlo una vez en prueba.'],
+    sub: [e => 0.47 + 0.22 * Math.exp(-e / 5), e => 0.51 + 0.22 * Math.exp(-e / 5), 0.006,
+      'Las dos curvas se estancan pronto en un valor alto y muy juntas.', 'Más capacidad (capas o neuronas), mejores variables de entrada, entrenar más tiempo o reducir la regularización.'],
+    sobre: [e => 0.02 + 0.66 * Math.exp(-e / 7), e => 0.24 + 0.5 * Math.exp(-e / 5) + 0.0045 * Math.max(0, e - 12) ** 1.25, 0.01,
+      'El entrenamiento sigue bajando mientras la validación toca fondo hacia la época 13 y luego sube: la brecha crece.', 'Early stopping, dropout, weight decay, aumento de datos, más datos o un modelo más pequeño.'],
+    alta: [e => 0.55 + 0.1 * Math.sin(e * 1.3) + 0.12 * Math.abs(N1[e - 1]) + (e % 17 === 0 ? 0.5 : 0), e => 0.6 + 0.1 * Math.sin(e * 1.3 + 1) + 0.14 * Math.abs(N2[e - 1]) + (e % 17 === 1 ? 0.5 : 0), 0,
+      'Pérdidas erráticas, con saltos, que no bajan de forma sostenida (o se vuelven NaN).', 'Reducir η (por ejemplo, dividir entre 3 o 10), usar calentamiento, recorte de gradiente o Batch Normalization.'],
+    baja: [e => 0.7 - 0.0042 * e, e => 0.72 - 0.0039 * e, 0.004,
+      'Ambas curvas bajan casi en línea recta y muy despacio, sin señales de convergencia.', 'Aumentar η, usar Adam o una programación con calentamiento y luego decaimiento.'],
+    val: [e => 0.3 + 0.4 * Math.exp(-e / 8), e => 0.22 + 0.4 * Math.exp(-e / 8), 0.008,
+      'La validación queda por debajo del entrenamiento todo el tiempo.', 'Es normal con dropout o aumento de datos (solo actúan al entrenar) y porque la pérdida de entrenamiento se promedia durante la época. Si la diferencia es grande, revisar fuga de datos o una validación demasiado fácil.']
+  };
+  function draw() {
+    const s = S[$('e-s').value];
+    const tr = E.map((e, i) => [e, Math.max(0.005, s[0](e) + s[2] * N1[i])]), va = E.map((e, i) => [e, Math.max(0.005, s[1](e) + s[2] * N2[i])]);
+    const best = va.reduce((a, b) => b[1] < a[1] ? b : a);
+    plot(svg, { x: [1, 60], y: [0, 1.2], xl: 'época', yl: 'pérdida', series: [{ pts: tr, color: col('--ink') }, { pts: va, color: col('--car') }], vlines: $('e-s').value === 'sobre' ? [{ x: best[0], color: col('--car'), label: 'mínimo de validación' }] : [] });
+    $('e-out').innerHTML = `<b>Qué se ve:</b> ${s[3]}<br><br><b>Qué hacer:</b> ${s[4]}`;
+  }
+  $('e-s').addEventListener('change', draw);
+  live($('fe').querySelector('.stage'), draw);
+}
+}
+
+</script>
+</body>
+</html>
