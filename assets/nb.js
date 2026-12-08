@@ -287,8 +287,21 @@ window.NB = (() => {
     });
   }
 
+  /* Safari: al pasar un video a pantalla completa o al visor, quitar el índice fijo y el recorte del body */
+  function setupVideoModes() {
+    const root = document.documentElement;
+    const sync = () => {
+      const fs = document.fullscreenElement || document.webkitFullscreenElement;
+      const pm = [...document.querySelectorAll('.vid video')].some(v => v.webkitPresentationMode && v.webkitPresentationMode !== 'inline');
+      root.classList.toggle('vid-full', !!fs || pm);
+    };
+    document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+    document.querySelectorAll('.vid video').forEach(v => { v.addEventListener('webkitpresentationmodechanged', sync); v.addEventListener('webkitendfullscreen', sync); });
+  }
+
   function boot() {
     setupSubs();
+    setupVideoModes();
     setupCode();
     try { if (window.hljs) document.querySelectorAll('pre code').forEach(c => hljs.highlightElement(c)); } catch (e) {}
     try { if (window.renderMathInElement) renderMathInElement(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false }], throwOnError: false }); } catch (e) {}

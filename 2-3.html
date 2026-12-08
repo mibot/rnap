@@ -207,7 +207,7 @@ $$\frac{\partial\mathbf{h}_T}{\partial\mathbf{h}_t} = \prod_{k=t+1}^{T}\operator
 <p>Si esos factores son «menores que 1», el producto se desvanece exponencialmente y la red no puede aprender dependencias largas; si son «mayores que 1», explota (lo que se controla con recorte de gradiente). Bengio et al. (1994) mostraron que es un problema estructural de las RNN simples.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-3-2-rnn-y-desvanecimiento-del-gradiente.jpg"><source src="videos/2-3-2-rnn-y-desvanecimiento-del-gradiente.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-3-2-rnn-y-desvanecimiento-del-gradiente.vtt"></video><figcaption><span><b>Video</b> · RNN y desvanecimiento del gradiente</span><span class="t">1:12</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><div class="vbox"><video controls preload="none" playsinline poster="videos/2-3-2-rnn-y-desvanecimiento-del-gradiente.jpg"><source src="videos/2-3-2-rnn-y-desvanecimiento-del-gradiente.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-3-2-rnn-y-desvanecimiento-del-gradiente.vtt"></video></div><figcaption><span><b>Video</b> · RNN y desvanecimiento del gradiente</span><span class="t">1:12</span></figcaption></figure></div>
 <figure class="fig" id="fc">
 <div class="fig-h"><b>Cuánto gradiente llega a los pasos anteriores</b><span>RNN de 16 unidades con pesos aleatorios, calculada en tu navegador</span></div>
 <div class="fig-b">
@@ -257,7 +257,7 @@ $$\begin{aligned}
 <p>El punto débil es evidente: toda la información de la oración, sea de 5 o de 50 palabras, debe caber en un vector de tamaño fijo. Ese <strong>cuello de botella</strong> hace que la calidad caiga con la longitud de la entrada. La solución, la <strong>atención</strong>, permite al decodificador consultar todos los estados del codificador en cada paso; es el tema del cuaderno 2.4.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-3-2-seq2seq-y-el-cuello-de-botella.jpg"><source src="videos/2-3-2-seq2seq-y-el-cuello-de-botella.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-3-2-seq2seq-y-el-cuello-de-botella.vtt"></video><figcaption><span><b>Video</b> · Seq2seq y el cuello de botella</span><span class="t">0:57</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><div class="vbox"><video controls preload="none" playsinline poster="videos/2-3-2-seq2seq-y-el-cuello-de-botella.jpg"><source src="videos/2-3-2-seq2seq-y-el-cuello-de-botella.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-3-2-seq2seq-y-el-cuello-de-botella.vtt"></video></div><figcaption><span><b>Video</b> · Seq2seq y el cuello de botella</span><span class="t">0:57</span></figcaption></figure></div>
 <figure class="fig" id="fe">
 <div class="fig-h"><b>El cuello de botella del vector de contexto</b><span>Escribe una oración para ver cómo fluye por el modelo</span></div>
 <div class="fig-b">

@@ -36,7 +36,7 @@
 <p>El problema del <strong>desvanecimiento del gradiente</strong> se ve con una cuenta: en backpropagation el gradiente que llega a la primera capa multiplica una derivada de activación por cada capa. Con sigmoides, ese factor es como máximo \(0.25^L\); con 10 capas, menos de \(10^{-6}\). Por eso las capas ocultas modernas usan ReLU o sus variantes.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-2-1-funciones-de-activacion.jpg"><source src="videos/1-2-1-funciones-de-activacion.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-2-1-funciones-de-activacion.vtt"></video><figcaption><span><b>Video</b> · Funciones de activación</span><span class="t">0:54</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><div class="vbox"><video controls preload="none" playsinline poster="videos/1-2-1-funciones-de-activacion.jpg"><source src="videos/1-2-1-funciones-de-activacion.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-2-1-funciones-de-activacion.vtt"></video></div><figcaption><span><b>Video</b> · Funciones de activación</span><span class="t">0:54</span></figcaption></figure></div>
 <figure class="fig" id="fa">
 <div class="fig-h"><b>Activaciones y sus derivadas</b><span>Mueve \(z\) para leer el valor y la pendiente</span></div>
 <div class="fig-b">
@@ -92,7 +92,7 @@ $$\frac{\partial\,\mathrm{BCE}}{\partial z} = \hat p - y, \qquad \frac{\partial\
 <p>Cuando el modelo se equivoca con mucha seguridad (\(y=1\), \(\hat p\approx 0\)), el factor \(\hat p(1-\hat p)\) anula el gradiente de MSE justo cuando más falta hace corregir. La entropía cruzada no tiene ese problema.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-2-1-funciones-de-perdida-mse-vs-entropia-cruzada.jpg"><source src="videos/1-2-1-funciones-de-perdida-mse-vs-entropia-cruzada.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-2-1-funciones-de-perdida-mse-vs-entropia-cruzada.vtt"></video><figcaption><span><b>Video</b> · Funciones de pérdida: MSE frente a entropía cruzada</span><span class="t">1:04</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><div class="vbox"><video controls preload="none" playsinline poster="videos/1-2-1-funciones-de-perdida-mse-vs-entropia-cruzada.jpg"><source src="videos/1-2-1-funciones-de-perdida-mse-vs-entropia-cruzada.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-2-1-funciones-de-perdida-mse-vs-entropia-cruzada.vtt"></video></div><figcaption><span><b>Video</b> · Funciones de pérdida: MSE frente a entropía cruzada</span><span class="t">1:04</span></figcaption></figure></div>
 <figure class="fig" id="fc">
 <div class="fig-h"><b>MSE frente a entropía cruzada</b><span>Ejemplo con etiqueta real \(y=1\)</span></div>
 <div class="fig-b">
@@ -183,7 +183,7 @@ $$\theta_{t+1} = \theta_t - \eta\,\nabla_\theta\mathcal{L}(\theta_t).$$
 <p>En la práctica el gradiente se estima con un <strong>mini-lote</strong> de \(B\) ejemplos en lugar de todo el conjunto: cada actualización es una <em>iteración</em> y recorrer todos los datos una vez es una <em>época</em>. Con \(B=1\) se habla de descenso estocástico; con todo el conjunto, de descenso por lotes.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-2-2-descenso-del-gradiente.jpg"><source src="videos/1-2-2-descenso-del-gradiente.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-2-2-descenso-del-gradiente.vtt"></video><figcaption><span><b>Video</b> · Descenso del gradiente</span><span class="t">0:47</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><div class="vbox"><video controls preload="none" playsinline poster="videos/1-2-2-descenso-del-gradiente.jpg"><source src="videos/1-2-2-descenso-del-gradiente.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-2-2-descenso-del-gradiente.vtt"></video></div><figcaption><span><b>Video</b> · Descenso del gradiente</span><span class="t">0:47</span></figcaption></figure></div>
 <figure class="fig" id="fd">
 <div class="fig-h"><b>Descenso del gradiente en una dimensión</b><span>Cada punto es una iteración</span></div>
 <div class="fig-b">
@@ -206,7 +206,7 @@ $$\theta_{t+1} = \theta_t - \eta\,\nabla_\theta\mathcal{L}(\theta_t).$$
 $$\frac{\partial\mathcal{L}}{\partial w} = \underbrace{2(a-y)}_{\partial\mathcal{L}/\partial a}\cdot\underbrace{a(1-a)}_{\partial a/\partial z}\cdot\underbrace{x}_{\partial z/\partial w}.$$
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-2-2-backpropagation.jpg"><source src="videos/1-2-2-backpropagation.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-2-2-backpropagation.vtt"></video><figcaption><span><b>Video</b> · Backpropagation</span><span class="t">1:22</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><div class="vbox"><video controls preload="none" playsinline poster="videos/1-2-2-backpropagation.jpg"><source src="videos/1-2-2-backpropagation.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-2-2-backpropagation.vtt"></video></div><figcaption><span><b>Video</b> · Backpropagation</span><span class="t">1:22</span></figcaption></figure></div>
 <figure class="fig" id="fe">
 <div class="fig-h"><b>Pasada hacia adelante y hacia atrás</b><span>Valores en tinta; gradientes \(\partial\mathcal{L}/\partial\,\cdot\) en carmín</span></div>
 <div class="fig-b">

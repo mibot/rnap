@@ -105,8 +105,11 @@ details.sol{margin-top:6px}details.sol summary{cursor:pointer;color:var(--pru);f
 /* videos */
 .vids{display:grid;gap:16px;margin:22px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .vids.one{max-width:640px;grid-template-columns:minmax(0,1fr)}
-.vid{margin:0;border:1px solid var(--rule);border-radius:10px;overflow:hidden;background:var(--soft)}
-.vid video{display:block;width:100%;aspect-ratio:16/9;background:#0b0d12}
+.vid{margin:0;border:1px solid var(--rule);border-radius:10px;background:var(--soft);max-width:100%}
+.vbox{position:relative;width:100%;padding-top:56.25%;background:#0b0d12;border-radius:9px 9px 0 0;overflow:hidden}
+.vbox>video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#0b0d12}
+.vbox>video:fullscreen,.vbox>video:-webkit-full-screen{position:static;width:100%;height:100%;object-fit:contain}
+html.vid-full .tocbar{position:static}html.vid-full body{overflow-x:visible}
 .vid figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 14px;font-size:15px}
 .vid figcaption b{color:var(--car)}.vid .t{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .vid video::cue{font-size:78%;line-height:1.35;background:rgba(0,0,0,.72);color:#fff}
