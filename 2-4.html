@@ -30,7 +30,7 @@ $$\mathbf{c}_t = \sum_{j=1}^{n}\alpha_{t,j}\,\mathbf{h}_j, \qquad \alpha_{t,j} =
 <p>Los pesos \(\alpha_{t,j}\) dicen cuánto «mira» el paso \(t\) a la posición \(j\) de la entrada. Se aprenden junto con el resto del modelo, sin supervisión adicional, y suelen ser interpretables: en traducción reproducen el alineamiento entre palabras.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-atencion-en-seq2seq.jpg"><source src="videos/2-4-1-atencion-en-seq2seq.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-atencion-en-seq2seq.vtt" default></video><figcaption><span><b>Video</b> · Atención en seq2seq</span><span class="t">1:06</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-atencion-en-seq2seq.jpg"><source src="videos/2-4-1-atencion-en-seq2seq.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-atencion-en-seq2seq.vtt"></video><figcaption><span><b>Video</b> · Atención en seq2seq</span><span class="t">1:06</span></figcaption></figure></div>
 <figure class="fig" id="fa">
 <div class="fig-h"><b>Pesos de atención aprendidos</b><span>Modelo seq2seq con atención entrenado para invertir secuencias de 10 dígitos</span></div>
 <div class="fig-b">
@@ -53,7 +53,7 @@ $$\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\r
 <p>A diferencia de una RNN, todas las posiciones se calculan en paralelo con productos de matrices y cualquier par de tokens está a un solo paso de distancia, sin importar cuán lejos estén en la secuencia. El costo es cuadrático en la longitud: \(n\) tokens producen una matriz de \(n\times n\) pesos.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-self-attention.jpg"><source src="videos/2-4-1-self-attention.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-self-attention.vtt" default></video><figcaption><span><b>Video</b> · Self-attention</span><span class="t">1:10</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-self-attention.jpg"><source src="videos/2-4-1-self-attention.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-self-attention.vtt"></video><figcaption><span><b>Video</b> · Self-attention</span><span class="t">1:10</span></figcaption></figure></div>
 <figure class="fig" id="fb">
 <div class="fig-h"><b>Self-attention sobre una oración</b><span>Embeddings de 8 dimensiones escritos a mano; las proyecciones definen qué busca cada token</span></div>
 <div class="fig-b">
@@ -73,7 +73,7 @@ $$\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\r
 <p>Si las componentes de \(\mathbf{q}\) y \(\mathbf{k}\) son independientes con media 0 y varianza 1, el producto \(\mathbf{q}^\top\mathbf{k}=\sum_i q_ik_i\) tiene varianza \(d_k\). Con \(d_k=512\), las puntuaciones tienen desviación de unas 22 unidades, el softmax se satura en un solo valor y sus gradientes se vuelven casi nulos. Dividir por \(\sqrt{d_k}\) devuelve la varianza a 1.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-por-que-dividir-entre-raiz-de-dk.jpg"><source src="videos/2-4-1-por-que-dividir-entre-raiz-de-dk.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-por-que-dividir-entre-raiz-de-dk.vtt" default></video><figcaption><span><b>Video</b> · ¿Por qué dividir entre √d_k?</span><span class="t">1:16</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-por-que-dividir-entre-raiz-de-dk.jpg"><source src="videos/2-4-1-por-que-dividir-entre-raiz-de-dk.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-por-que-dividir-entre-raiz-de-dk.vtt"></video><figcaption><span><b>Video</b> · ¿Por qué dividir entre √d_k?</span><span class="t">1:16</span></figcaption></figure></div>
 <figure class="fig" id="fc">
 <div class="fig-h"><b>El efecto de la escala</b><span>Una consulta y 10 claves aleatorias con componentes normales estándar</span></div>
 <div class="fig-b">
@@ -94,7 +94,7 @@ $$\begin{aligned}\mathrm{MultiHead}(X)&=\mathrm{Concat}(\mathrm{head}_1,\dots,\m
 <p>El costo total es parecido al de una sola cabeza de dimensión completa. En modelos entrenados se observan cabezas especializadas: unas miran el token anterior, otras relacionan verbo y objeto, otras resuelven pronombres.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-multi-head-attention.jpg"><source src="videos/2-4-1-multi-head-attention.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-multi-head-attention.vtt" default></video><figcaption><span><b>Video</b> · Multi-head attention</span><span class="t">1:12</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-multi-head-attention.jpg"><source src="videos/2-4-1-multi-head-attention.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-multi-head-attention.vtt"></video><figcaption><span><b>Video</b> · Multi-head attention</span><span class="t">1:12</span></figcaption></figure></div>
 <figure class="fig" id="fd">
 <div class="fig-h"><b>Tres cabezas, tres patrones</b><span>La misma oración con tres pares de proyecciones distintos</span></div>
 <div class="fig-b wide">
@@ -114,7 +114,7 @@ $$PE_{(p,\,2i)}=\sin\!\left(\frac{p}{10000^{2i/d}}\right),\qquad PE_{(p,\,2i+1)}
 <p>Las primeras dimensiones oscilan rápido y las últimas muy despacio, como las agujas de un reloj; para cada desplazamiento \(k\), \(PE_{p+k}\) es una rotación fija de \(PE_p\), lo que facilita atender por posición relativa. BERT, GPT-2 y ViT usan en cambio posiciones <em>aprendidas</em> (una tabla de embeddings), y muchos LLM actuales usan RoPE, que rota consultas y claves según su posición.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-codificacion-posicional.jpg"><source src="videos/2-4-1-codificacion-posicional.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-codificacion-posicional.vtt" default></video><figcaption><span><b>Video</b> · Codificación posicional</span><span class="t">1:21</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-codificacion-posicional.jpg"><source src="videos/2-4-1-codificacion-posicional.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-codificacion-posicional.vtt"></video><figcaption><span><b>Video</b> · Codificación posicional</span><span class="t">1:21</span></figcaption></figure></div>
 <figure class="fig" id="fe">
 <div class="fig-h"><b>Codificación posicional sinusoidal</b><span>64 posiciones</span></div>
 <div class="fig-b">
@@ -252,7 +252,7 @@ plt.colorbar(); plt.show()</code></pre></div>
 </ul>
 </div>
 
-<div class="vids"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-2-el-bloque-transformer.jpg"><source src="videos/2-4-2-el-bloque-transformer.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-2-el-bloque-transformer.vtt" default></video><figcaption><span><b>Video</b> · El bloque Transformer</span><span class="t">1:23</span></figcaption></figure><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-mascara-causal.jpg"><source src="videos/2-4-1-mascara-causal.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-mascara-causal.vtt" default></video><figcaption><span><b>Video</b> · Máscara causal</span><span class="t">1:07</span></figcaption></figure><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-2-bert-vs-gpt.jpg"><source src="videos/2-4-2-bert-vs-gpt.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-2-bert-vs-gpt.vtt" default></video><figcaption><span><b>Video</b> · BERT vs GPT</span><span class="t">1:08</span></figcaption></figure></div>
+<div class="vids"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-2-el-bloque-transformer.jpg"><source src="videos/2-4-2-el-bloque-transformer.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-2-el-bloque-transformer.vtt"></video><figcaption><span><b>Video</b> · El bloque Transformer</span><span class="t">1:23</span></figcaption></figure><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-mascara-causal.jpg"><source src="videos/2-4-1-mascara-causal.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-mascara-causal.vtt"></video><figcaption><span><b>Video</b> · Máscara causal</span><span class="t">1:07</span></figcaption></figure><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-2-bert-vs-gpt.jpg"><source src="videos/2-4-2-bert-vs-gpt.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-2-bert-vs-gpt.vtt"></video><figcaption><span><b>Video</b> · BERT vs GPT</span><span class="t">1:08</span></figcaption></figure></div>
 <figure class="fig" id="ff">
 <div class="fig-h"><b>Arquitecturas y máscaras de atención</b><span>Elige una variante para ver sus bloques y qué puede mirar cada token</span></div>
 <div class="fig-b">
@@ -268,7 +268,7 @@ plt.colorbar(); plt.show()</code></pre></div>
 <figcaption class="cap">En la máscara, la fila es el token que consulta y la columna el que puede mirar; las celdas llenas están permitidas. «N×» indica que el bloque se repite (12 veces en BERT-base y GPT-2 small).</figcaption>
 </figure>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-2-vision-transformer-vit.jpg"><source src="videos/2-4-2-vision-transformer-vit.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-2-vision-transformer-vit.vtt" default></video><figcaption><span><b>Video</b> · Vision Transformer (ViT)</span><span class="t">1:13</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-2-vision-transformer-vit.jpg"><source src="videos/2-4-2-vision-transformer-vit.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-2-vision-transformer-vit.vtt"></video><figcaption><span><b>Video</b> · Vision Transformer (ViT)</span><span class="t">1:13</span></figcaption></figure></div>
 <figure class="fig" id="fg">
 <div class="fig-h"><b>Una imagen como secuencia de parches</b><span>Cómo ViT convierte una imagen en tokens</span></div>
 <div class="fig-b">

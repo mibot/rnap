@@ -40,7 +40,7 @@ $$\mathbf{m}_t=\beta_1\mathbf{m}_{t-1}+(1-\beta_1)\mathbf{g}_t,\quad \mathbf{v}_
 <p>donde \(\hat{\mathbf{m}}_t=\mathbf{m}_t/(1-\beta_1^t)\) y \(\hat{\mathbf{v}}_t=\mathbf{v}_t/(1-\beta_2^t)\) corrigen el sesgo hacia cero de los primeros pasos. Los valores por defecto (\(\eta=10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.999\)) funcionan razonablemente en muchos problemas, y por eso Adam es el punto de partida habitual. Como divide por \(\sqrt{\hat{\mathbf v}}\), el tamaño del paso es del orden de \(\eta\) sin importar la escala del gradiente.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-3-1-optimizadores-sgd-momentum-adam.jpg"><source src="videos/1-3-1-optimizadores-sgd-momentum-adam.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-3-1-optimizadores-sgd-momentum-adam.vtt" default></video><figcaption><span><b>Video</b> · Optimizadores: SGD, momentum y Adam</span><span class="t">0:45</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-3-1-optimizadores-sgd-momentum-adam.jpg"><source src="videos/1-3-1-optimizadores-sgd-momentum-adam.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-3-1-optimizadores-sgd-momentum-adam.vtt"></video><figcaption><span><b>Video</b> · Optimizadores: SGD, momentum y Adam</span><span class="t">0:45</span></figcaption></figure></div>
 <figure class="fig" id="fa">
 <div class="fig-h"><b>Carrera de optimizadores</b><span>Haz clic sobre el mapa para elegir otro punto de partida</span></div>
 <div class="fig-b">
@@ -62,7 +62,7 @@ $$\mathbf{m}_t=\beta_1\mathbf{m}_{t-1}+(1-\beta_1)\mathbf{g}_t,\quad \mathbf{v}_
 <p>La tasa de aprendizaje suele ser el hiperparámetro más influyente. Una estrategia práctica es probar valores en escala logarítmica (\(10^{-4}, 3\cdot10^{-4}, 10^{-3}, \dots\)) y quedarse con el mayor que entrena de forma estable. Además, conviene variarla durante el entrenamiento: pasos grandes al principio para avanzar y pequeños al final para asentarse en un mínimo. Un <strong>calentamiento</strong> (<em>warmup</em>) lineal en las primeras iteraciones evita inestabilidades cuando los momentos de Adam todavía no están bien estimados; es estándar al entrenar Transformers.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-3-1-programacion-de-la-tasa-de-aprendizaje.jpg"><source src="videos/1-3-1-programacion-de-la-tasa-de-aprendizaje.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-3-1-programacion-de-la-tasa-de-aprendizaje.vtt" default></video><figcaption><span><b>Video</b> · Programación de la tasa de aprendizaje</span><span class="t">1:03</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-3-1-programacion-de-la-tasa-de-aprendizaje.jpg"><source src="videos/1-3-1-programacion-de-la-tasa-de-aprendizaje.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-3-1-programacion-de-la-tasa-de-aprendizaje.vtt"></video><figcaption><span><b>Video</b> · Programación de la tasa de aprendizaje</span><span class="t">1:03</span></figcaption></figure></div>
 <figure class="fig" id="fb">
 <div class="fig-h"><b>Programaciones de la tasa de aprendizaje</b><span>100 épocas de entrenamiento</span></div>
 <div class="fig-b">
@@ -153,7 +153,7 @@ $$\tilde{\mathcal{L}}(\mathbf{w}) = \mathcal{L}(\mathbf{w}) + \frac{\lambda}{2}\
 <p>Cada paso «encoge» los pesos un poco (de ahí el nombre <em>weight decay</em>) y favorece funciones más suaves. Con SGD ambas formulaciones coinciden; con Adam no, y por eso existe <strong>AdamW</strong>, que aplica el encogimiento por separado (Loshchilov y Hutter, 2019). En Keras: <code>kernel_regularizer=keras.regularizers.L2(1e-4)</code> (que suma \(\lambda\sum w^2\), sin el ½) o <code>keras.optimizers.AdamW(weight_decay=1e-4)</code>.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-3-2-weight-decay-y-early-stopping.jpg"><source src="videos/1-3-2-weight-decay-y-early-stopping.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-3-2-weight-decay-y-early-stopping.vtt" default></video><figcaption><span><b>Video</b> · Weight decay y early stopping</span><span class="t">1:16</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-3-2-weight-decay-y-early-stopping.jpg"><source src="videos/1-3-2-weight-decay-y-early-stopping.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-3-2-weight-decay-y-early-stopping.vtt"></video><figcaption><span><b>Video</b> · Weight decay y early stopping</span><span class="t">1:16</span></figcaption></figure></div>
 <figure class="fig" id="fc">
 <div class="fig-h"><b>Weight decay sobre un modelo de alta capacidad</b><span>Polinomio de grado 12 ajustado a 15 puntos de \(\sin(\pi x)\) con ruido</span></div>
 <div class="fig-b">
@@ -173,7 +173,7 @@ $$\tilde{\mathcal{L}}(\mathbf{w}) = \mathcal{L}(\mathbf{w}) + \frac{\lambda}{2}\
 <p>Durante el entrenamiento, cada neurona de una capa se apaga con probabilidad \(p\) en cada mini-lote (Srivastava et al., 2014). La red no puede depender de ninguna neurona en particular y debe aprender representaciones redundantes; equivale a entrenar a la vez una enorme cantidad de subredes que comparten pesos y promediarlas al predecir. En la versión <em>invertida</em>, la que usa Keras, las salidas que sobreviven se multiplican por \(1/(1-p)\) durante el entrenamiento, para que la activación esperada no cambie y en inferencia no haya que hacer nada.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-3-2-dropout.jpg"><source src="videos/1-3-2-dropout.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-3-2-dropout.vtt" default></video><figcaption><span><b>Video</b> · Dropout</span><span class="t">0:38</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-3-2-dropout.jpg"><source src="videos/1-3-2-dropout.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-3-2-dropout.vtt"></video><figcaption><span><b>Video</b> · Dropout</span><span class="t">0:38</span></figcaption></figure></div>
 <figure class="fig" id="fd">
 <div class="fig-h"><b>Dropout en una red 4-7-7-2</b><span>Cada mini-lote apaga un conjunto distinto de neuronas ocultas</span></div>
 <div class="fig-b">
@@ -214,7 +214,7 @@ $$\hat x_i = \frac{x_i-\mu_\mathcal{B}}{\sqrt{\sigma^2_\mathcal{B}+\epsilon}}, \
 <p>Así cada capa recibe entradas con una escala estable aunque las capas anteriores cambien, lo que permite tasas de aprendizaje más altas y reduce la sensibilidad a la inicialización; el ruido de las estadísticas del lote añade además una leve regularización. Como \(\gamma\) y \(\beta\) se aprenden, la red puede recuperar cualquier media y escala que le convenga. En inferencia no hay lote: se usan promedios móviles de \(\mu\) y \(\sigma^2\) acumulados durante el entrenamiento, y por eso Keras distingue <code>training=True</code> y <code>training=False</code>. Los Transformers usan una variante, <em>Layer Normalization</em>, que normaliza por ejemplo en lugar de por lote (cuaderno 2.4).</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-3-2-batch-normalization.jpg"><source src="videos/1-3-2-batch-normalization.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-3-2-batch-normalization.vtt" default></video><figcaption><span><b>Video</b> · Batch Normalization</span><span class="t">1:06</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-3-2-batch-normalization.jpg"><source src="videos/1-3-2-batch-normalization.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-3-2-batch-normalization.vtt"></video><figcaption><span><b>Video</b> · Batch Normalization</span><span class="t">1:06</span></figcaption></figure></div>
 <figure class="fig" id="ff">
 <div class="fig-h"><b>Batch Normalization sobre un mini-lote de 64 valores</b><span>Pre-activaciones de una neurona antes y después de normalizar</span></div>
 <div class="fig-b">

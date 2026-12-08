@@ -48,7 +48,7 @@ $$z = \mathbf{w}^\top\mathbf{x} + b = \sum_{i=1}^{n} w_i x_i + b, \qquad a = \si
 <p>Geométricamente, el conjunto \(\{\mathbf{x} : \mathbf{w}^\top\mathbf{x} + b = 0\}\) es un <strong>hiperplano</strong> (una recta en 2D). El vector \(\mathbf{w}\) es perpendicular a él y apunta hacia la región donde \(z&gt;0\); el sesgo lo desplaza, y su distancia al origen es \(|b|/\lVert\mathbf{w}\rVert\). La magnitud de \(\mathbf{w}\) controla qué tan abrupta es la transición de la sigmoide: pesos grandes producen una frontera casi dura.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-1-2-neurona-artificial.jpg"><source src="videos/1-1-2-neurona-artificial.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-1-2-neurona-artificial.vtt" default></video><figcaption><span><b>Video</b> · Neurona artificial</span><span class="t">1:04</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-1-2-neurona-artificial.jpg"><source src="videos/1-1-2-neurona-artificial.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-1-2-neurona-artificial.vtt"></video><figcaption><span><b>Video</b> · Neurona artificial</span><span class="t">1:04</span></figcaption></figure></div>
 <figure class="fig" id="fa">
 <div class="fig-h"><b>Una neurona en el plano</b><span>Mueve los pesos y arrastra el punto \(\mathbf{x}\) sobre el lienzo</span></div>
 <div class="fig-b">
@@ -68,7 +68,7 @@ $$z = \mathbf{w}^\top\mathbf{x} + b = \sum_{i=1}^{n} w_i x_i + b, \qquad a = \si
 <h3>Desde cero con NumPy</h3>
 <p>Antes de usar un framework conviene escribir la neurona a mano. La clave es la <strong>vectorización</strong>: si las \(m\) muestras se apilan como filas de una matriz \(X\in\mathbb{R}^{m\times n}\), todas las salidas se obtienen con un único producto \(X\mathbf{w} + b\), sin bucles. Keras hace exactamente lo mismo dentro de una capa <code>Dense</code>.</p>
 </div>
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-1-1-una-red-en-numpy-forward-pass.jpg"><source src="videos/1-1-1-una-red-en-numpy-forward-pass.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-1-1-una-red-en-numpy-forward-pass.vtt" default></video><figcaption><span><b>Video</b> · Una red en NumPy: forward pass</span><span class="t">1:21</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-1-1-una-red-en-numpy-forward-pass.jpg"><source src="videos/1-1-1-una-red-en-numpy-forward-pass.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-1-1-una-red-en-numpy-forward-pass.vtt"></video><figcaption><span><b>Video</b> · Una red en NumPy: forward pass</span><span class="t">1:21</span></figcaption></figure></div>
 <div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy"><code class="language-python">import numpy as np
 
 def sigmoide(z):
@@ -138,7 +138,7 @@ $$\mathbf{h} = \phi\!\left(W^{(1)}\mathbf{x} + \mathbf{b}^{(1)}\right), \qquad \
 <p>El número de parámetros de un MLP con capas de tamaños \(n_0, n_1, \dots, n_L\) es \(\sum_{l=0}^{L-1}(n_l+1)\,n_{l+1}\): cada neurona tiene un peso por entrada más su sesgo.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-1-2-del-perceptron-al-mlp-xor.jpg"><source src="videos/1-1-2-del-perceptron-al-mlp-xor.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-1-2-del-perceptron-al-mlp-xor.vtt" default></video><figcaption><span><b>Video</b> · Del perceptrón al MLP: XOR</span><span class="t">1:08</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/1-1-2-del-perceptron-al-mlp-xor.jpg"><source src="videos/1-1-2-del-perceptron-al-mlp-xor.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/1-1-2-del-perceptron-al-mlp-xor.vtt"></video><figcaption><span><b>Video</b> · Del perceptrón al MLP: XOR</span><span class="t">1:08</span></figcaption></figure></div>
 <figure class="fig" id="fc">
 <div class="fig-h"><b>Entrena un MLP en el navegador</b><span>Descenso del gradiente con lote completo y entropía cruzada</span></div>
 <div class="fig-b">

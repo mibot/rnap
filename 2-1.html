@@ -42,7 +42,7 @@ $$n_{\text{salida}} = \left\lfloor \frac{n + 2p - k}{s} \right\rfloor + 1.$$
 <p>Con <code>padding="valid"</code> (\(p=0\)) la salida se encoge \(k-1\) píxeles; con <code>padding="same"</code> y \(s=1\) conserva el tamaño (\(p=(k-1)/2\)).</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-1-1-convolucion.jpg"><source src="videos/2-1-1-convolucion.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-1-1-convolucion.vtt" default></video><figcaption><span><b>Video</b> · Convolución</span><span class="t">1:08</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-1-1-convolucion.jpg"><source src="videos/2-1-1-convolucion.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-1-1-convolucion.vtt"></video><figcaption><span><b>Video</b> · Convolución</span><span class="t">1:08</span></figcaption></figure></div>
 <figure class="fig" id="fa">
 <div class="fig-h"><b>Convolución paso a paso</b><span>Haz clic en una celda de la salida o usa los controles</span></div>
 <div class="fig-b">
@@ -63,7 +63,7 @@ $$n_{\text{salida}} = \left\lfloor \frac{n + 2p - k}{s} \right\rfloor + 1.$$
 <p>Un filtro detecta el patrón al que se parece: el de Sobel vertical responde fuerte donde la intensidad cambia de izquierda a derecha. Después de la convolución se aplica una activación (normalmente ReLU) y, con frecuencia, una capa de <strong>pooling</strong>, que resume cada ventana de \(2\times2\) en un solo valor: el máximo (<em>max pooling</em>) o el promedio (<em>average pooling</em>). El pooling reduce la resolución a la mitad, abarata las capas siguientes y hace la representación algo más tolerante a pequeños desplazamientos. Al final de muchas redes modernas, un <em>global average pooling</em> promedia cada mapa completo en un solo número.</p>
 </div>
 
-<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-1-1-max-pooling.jpg"><source src="videos/2-1-1-max-pooling.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-1-1-max-pooling.vtt" default></video><figcaption><span><b>Video</b> · Max pooling</span><span class="t">0:39</span></figcaption></figure></div>
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-1-1-max-pooling.jpg"><source src="videos/2-1-1-max-pooling.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-1-1-max-pooling.vtt"></video><figcaption><span><b>Video</b> · Max pooling</span><span class="t">0:39</span></figcaption></figure></div>
 <figure class="fig" id="fb">
 <div class="fig-h"><b>Filtro, ReLU y pooling sobre una imagen</b><span>Imagen de 120×120 píxeles generada en tu navegador</span></div>
 <div class="fig-b">
