@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:10.124
+Self-attention compara todas las palabras con todas, pero no sabe en qué orden están. Para ella, una frase es un conjunto de palabras, no una secuencia.
+
+2
+00:00:10.467 --> 00:00:24.770
+El perro muerde al hombre y El hombre muerde al perro tienen las mismas palabras. Sin información de posición, muerde obtiene exactamente la misma representación en las dos, aunque signifiquen cosas muy distintas.
+
+3
+00:00:25.117 --> 00:00:34.637
+La solución del Transformer original es sumar a cada embedding un vector que depende solo de su posición: la codificación posicional.
+
+4
+00:00:34.983 --> 00:00:46.779
+Cada dimensión de ese vector es una onda seno o coseno con una frecuencia distinta. Las primeras dimensiones oscilan rápido; las últimas, muy lento.
+
+5
+00:00:47.117 --> 00:01:03.046
+Como un reloj con agujas de distintas velocidades, la combinación de valores es única para cada posición. Además, pasar de una posición a otra a cierta distancia es una transformación fija, lo que ayuda a captar distancias relativas.
+
+6
+00:01:03.383 --> 00:01:19.359
+Así, perro en la posición uno y perro en la posición cuatro entran al modelo como vectores distintos, y el orden vuelve a importar. Los modelos más recientes usan posiciones aprendidas o rotatorias, pero la idea es la misma.

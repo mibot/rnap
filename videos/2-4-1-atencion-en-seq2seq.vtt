@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:11.238
+En lugar de comprimir toda la frase en un solo vector, guardamos el estado del encoder en cada palabra: h uno, h dos, h tres y h cuatro.
+
+2
+00:00:11.583 --> 00:00:22.636
+En cada paso, el decoder compara su estado actual con cada h y obtiene un puntaje. Softmax convierte esos puntajes en pesos alfa, que suman uno.
+
+3
+00:00:22.983 --> 00:00:35.104
+El contexto de ese paso es la suma ponderada: c t igual a la suma de alfa por h. Al generar European, casi todo el peso va a europea.
+
+4
+00:00:35.450 --> 00:00:43.670
+Cada palabra de salida tiene su propio contexto. Si apilamos los pesos de todos los pasos, obtenemos el mapa de alineamiento.
+
+5
+00:00:44.017 --> 00:00:54.466
+Aquí la diagonal se invierte: en inglés el adjetivo va antes del sustantivo, y la atención aprende ese reordenamiento sola, sin que nadie se lo indique.
+
+6
+00:00:54.800 --> 00:01:04.692
+Con atención, la calidad ya no cae con las frases largas. Y si quitamos las redes recurrentes y dejamos solo la atención, llegamos al Transformer.

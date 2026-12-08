@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:13.189
+Las curvas de pérdida por época, en entrenamiento y en validación, son el mejor diagnóstico de un modelo. Veamos los tres polinomios del video anterior, ahora entrenados con descenso del gradiente.
+
+2
+00:00:13.533 --> 00:00:21.893
+Grado uno: las dos curvas se estancan en un valor alto. Es subajuste; hace falta un modelo más capaz.
+
+3
+00:00:22.233 --> 00:00:26.692
+Grado cuatro: las dos bajan y se quedan cerca. Buen ajuste.
+
+4
+00:00:27.033 --> 00:00:39.015
+Grado quince: el entrenamiento sigue bajando y la validación sube; la brecha crece. Es sobreajuste: hay que regularizar, conseguir más datos o parar antes.
+
+5
+00:00:39.333 --> 00:00:55.169
+Los hiperparámetros, como la tasa de aprendizaje o la regularización, se eligen comparando la pérdida de validación. Con grid search se prueba una rejilla: nueve combinaciones, pero solo tres valores distintos de cada hiperparámetro.
+
+6
+00:00:55.500 --> 00:01:10.361
+Con random search, las mismas nueve pruebas cubren nueve valores distintos de cada uno. Si solo un hiperparámetro importa de verdad, la búsqueda aleatoria lo explora mejor, como mostraron Bergstra y Bengio en dos mil doce.

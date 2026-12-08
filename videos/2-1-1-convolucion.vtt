@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.216
+La convolución es la operación central de las redes convolucionales. Tomamos como entrada una pequeña imagen de cinco por cinco píxeles.
+
+2
+00:00:08.266 --> 00:00:22.483
+El kernel, o filtro, es una matriz de tres por tres. Este en particular tiene unos a la izquierda y menos unos a la derecha: detecta bordes verticales. En una CNN, estos valores se aprenden.
+
+3
+00:00:22.533 --> 00:00:25.877
+El resultado será un mapa de características de tres por tres.
+
+4
+00:00:26.266 --> 00:00:40.816
+Colocamos el kernel sobre la esquina superior izquierda. Multiplicamos cada píxel por el valor del kernel que tiene encima y sumamos los nueve productos. Aquí el resultado es cero: no hay un borde vertical en esta zona.
+
+5
+00:00:40.866 --> 00:00:52.316
+Luego deslizamos el kernel una posición a la derecha, porque el stride es uno, y repetimos la operación. Así recorremos toda la imagen, fila por fila.
+
+6
+00:00:52.366 --> 00:01:07.912
+Los valores grandes, positivos o negativos, marcan dónde la intensidad cambia bruscamente de izquierda a derecha. El mismo kernel se reutiliza en toda la imagen: por eso una convolución tiene muy pocos parámetros comparada con una capa densa.

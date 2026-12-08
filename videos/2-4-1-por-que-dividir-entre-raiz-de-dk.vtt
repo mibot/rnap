@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:15.418
+Supongamos que q y k tienen componentes independientes, con media cero y varianza uno. Su producto escalar es una suma de d k términos, así que su varianza crece con d k, y su desviación estándar, con la raíz de d k.
+
+2
+00:00:15.767 --> 00:00:26.587
+Mira los histogramas de q por k para d k igual a cuatro, sesenta y cuatro y quinientos doce. Cuanto mayor es la dimensión, más se dispersan los puntajes.
+
+3
+00:00:26.933 --> 00:00:41.608
+Con puntajes tan grandes, softmax se satura. En esta fila, con d k igual a sesenta y cuatro, casi todo el peso va a una sola clave y el resto queda en cero. Es casi one-hot, y su gradiente prácticamente se anula.
+
+4
+00:00:41.933 --> 00:00:52.150
+La solución es dividir los puntajes entre raíz de d k, en este caso entre ocho. Así su varianza vuelve a ser uno, sin importar la dimensión.
+
+5
+00:00:52.500 --> 00:01:06.060
+Con los puntajes escalados, la distribución vuelve a ser suave: el peso máximo baja de cero punto noventa y siete a cero punto treinta y dos, y el gradiente llega a todas las claves.
+
+6
+00:01:06.400 --> 00:01:14.945
+Por eso la fórmula de atención divide entre raíz de d k. Es un detalle pequeño, pero hace que el entrenamiento sea estable.

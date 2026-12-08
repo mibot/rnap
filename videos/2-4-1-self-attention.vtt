@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:11.150
+Self-attention es el mecanismo central del Transformer. Permite que cada palabra de una frase mire a todas las demás y decida cuáles le importan para construir su representación.
+
+2
+00:00:11.200 --> 00:00:28.016
+Cada palabra genera tres vectores: una consulta, una clave y un valor. Primero comparamos la consulta de cada palabra con la clave de todas las demás mediante un producto escalar, dividido por la raíz de la dimensión. Eso nos da esta matriz de puntajes.
+
+3
+00:00:28.066 --> 00:00:37.950
+Luego aplicamos softmax a cada fila. Los puntajes se convierten en pesos positivos que suman uno: cuanto más intenso el color, más atención.
+
+4
+00:00:38.000 --> 00:00:46.173
+Por último, la nueva representación de cada palabra es una suma ponderada de los vectores valor. Tomemos la fila de la palabra come.
+
+5
+00:00:46.366 --> 00:00:58.716
+Come presta más atención a gato, que es quien come, y a pescado, que es lo que se come. Casi ignora al artículo el. Así, la representación de come incorpora el contexto de la frase.
+
+6
+00:00:58.766 --> 00:01:10.183
+En un Transformer real esto ocurre en paralelo para todas las palabras, y con varias cabezas de atención a la vez. Nota: los puntajes de este ejemplo son ilustrativos.

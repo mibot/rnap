@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:10.495
+Para traducir una frase usamos dos redes recurrentes. El encoder lee la frase de entrada, una palabra a la vez, y va actualizando su estado oculto.
+
+2
+00:00:10.833 --> 00:00:18.542
+Al terminar, todo lo que leyó queda resumido en un único vector de tamaño fijo: el vector de contexto c.
+
+3
+00:00:18.883 --> 00:00:27.382
+El decoder recibe solo ese vector y, a partir de él, genera la traducción palabra por palabra: My feet hurt.
+
+4
+00:00:27.717 --> 00:00:34.125
+El problema es que c tiene el mismo tamaño para una frase de cuatro palabras que para una de cincuenta.
+
+5
+00:00:34.467 --> 00:00:44.776
+Con frases largas, la información de las primeras palabras se va diluyendo en cada paso, y la traducción empeora. A esto se le llama el cuello de botella.
+
+6
+00:00:45.117 --> 00:00:55.705
+La solución fue dejar que el decoder mire todos los estados del encoder, y no solo el último. Esa idea se llama atención, y es el tema del siguiente video.

@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2.1 Redes Neuronales Convolucionales</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/nb.css">
+
+</head>
+<body>
+<nav class="top"><a href="index.html">← Cuadernos del curso</a><span class="where">Unidad 2 · Arquitecturas Profundas</span></nav>
+<main class="wrap">
+<header class="hero">
+<p class="kick">Cuaderno 2.1</p>
+<h1>Redes Neuronales Convolucionales</h1>
+<p class="lead">Por qué una imagen necesita una arquitectura propia: convolución, padding, stride y pooling, y la evolución de LeNet a VGG y ResNet, con su conexión residual. Cierra con el panorama de clasificación, detección y segmentación.</p>
+<p class="meta"><span>Subtemas 2.1.1, 2.1.2</span><span>Tiempo sugerido: 2 sesiones de 2 horas</span><span>Código: NumPy y Keras</span><span>2 videos cortos</span></p>
+<div class="dl"><a class="btn" href="ipynb/2-1.ipynb" download="2_1 Redes Neuronales Convolucionales.ipynb">Descargar notebook (.ipynb)</a><a class="btn ghost" id="colab" data-nbfile="ipynb/2-1.ipynb" target="_blank" rel="noopener" hidden>Abrir en Colab</a><small>Incluye el código y los ejercicios para Colab o Jupyter.</small></div>
+</header>
+</main>
+<div class="tocbar"><div class="wrap"><ul class="toc"><li><a href="#s1">2.1.1 Convolución, filtros, padding/stride y pooling</a></li><li><a href="#s2">2.1.2 Arquitecturas CNN</a></li><li><a href="#claves">Ideas clave</a></li><li><a href="#ejercicios">Ejercicios</a></li><li><a href="#refs">Referencias</a></li></ul></div></div>
+<main class="wrap">
+<section class="sec" id="s1">
+<h2><span class="n">2.1.1</span>Convolución, filtros, padding, stride y pooling</h2>
+<div class="read">
+<p>Una imagen en color de 224×224 píxeles tiene \(224\cdot224\cdot3 = 150\,528\) valores. Una capa densa con apenas 1000 neuronas sobre esa entrada necesitaría más de 150 millones de pesos, y además trataría igual a dos píxeles vecinos que a dos píxeles en esquinas opuestas. Las <strong>redes neuronales convolucionales</strong> (CNN) aprovechan dos propiedades de las imágenes:</p>
+<ul>
+<li><strong>Localidad</strong>: los patrones útiles (bordes, esquinas, texturas) ocupan regiones pequeñas. Cada neurona mira solo una ventana de \(k\times k\) píxeles.</li>
+<li><strong>Estacionariedad</strong>: un borde es un borde en cualquier parte de la imagen. El mismo filtro se aplica en todas las posiciones (<em>pesos compartidos</em>).</li>
+</ul>
+<p>El resultado es una capa con muy pocos parámetros y <strong>equivariante a traslaciones</strong>: si el objeto se desplaza, su respuesta en el mapa de activación se desplaza igual.</p>
+
+<h3>La operación de convolución</h3>
+<div class="def">
+<p>Para una entrada \(X\) de un canal y un filtro \(K\) de \(k\times k\), la salida en la posición \((i,j)\) es</p>
+$$Y_{i,j} = \sum_{m=0}^{k-1}\sum_{n=0}^{k-1} X_{i\cdot s+m,\; j\cdot s+n}\,K_{m,n} + b.$$
+<p>Con \(C\) canales de entrada, cada filtro tiene forma \(k\times k\times C\) y se suman también los canales. Una capa con \(F\) filtros produce \(F\) <strong>mapas de activación</strong>.</p>
+</div>
+<p>En deep learning se le llama convolución aunque, en rigor, es una <em>correlación cruzada</em> (el filtro no se invierte); como los filtros se aprenden, la diferencia no importa. El tamaño de la salida depende del <strong>padding</strong> \(p\) (ceros añadidos en el borde) y del <strong>stride</strong> \(s\) (salto entre posiciones):</p>
+$$n_{\text{salida}} = \left\lfloor \frac{n + 2p - k}{s} \right\rfloor + 1.$$
+<p>Con <code>padding="valid"</code> (\(p=0\)) la salida se encoge \(k-1\) píxeles; con <code>padding="same"</code> y \(s=1\) conserva el tamaño (\(p=(k-1)/2\)).</p>
+</div>
+
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-1-1-convolucion.jpg"><source src="videos/2-1-1-convolucion.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-1-1-convolucion.vtt" default></video><figcaption><span><b>Video</b> · Convolución</span><span class="t">1:08</span></figcaption></figure></div>
+<figure class="fig" id="fa">
+<div class="fig-h"><b>Convolución paso a paso</b><span>Haz clic en una celda de la salida o usa los controles</span></div>
+<div class="fig-b">
+<div class="stage tall"><svg id="a-svg" aria-label="Entrada, filtro y mapa de salida de una convolución"></svg></div>
+<div class="ctl">
+<label>Filtro<select id="a-k"><option value="vert">Borde vertical (Sobel)</option><option value="hor">Borde horizontal (Sobel)</option><option value="blur">Promedio 3×3</option><option value="sharp">Nitidez</option><option value="id">Identidad</option></select></label>
+<label>Padding \(p\)<select id="a-p"><option value="0">0 (valid)</option><option value="1">1 (same)</option></select></label>
+<label>Stride \(s\)<select id="a-s"><option value="1">1</option><option value="2">2</option></select></label>
+<div class="btns full"><button type="button" id="a-prev" class="ghost">Anterior</button><button type="button" id="a-next">Siguiente</button><button type="button" id="a-play" class="ghost">Reproducir</button></div>
+<div class="readout full" id="a-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap">Entrada de 7×7 con una letra «T» (1 = trazo, 0 = fondo). Las celdas grises punteadas son el padding. En la salida, carmín indica valores positivos y prusia negativos.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Filtros sobre una imagen</h3>
+<p>Un filtro detecta el patrón al que se parece: el de Sobel vertical responde fuerte donde la intensidad cambia de izquierda a derecha. Después de la convolución se aplica una activación (normalmente ReLU) y, con frecuencia, una capa de <strong>pooling</strong>, que resume cada ventana de \(2\times2\) en un solo valor: el máximo (<em>max pooling</em>) o el promedio (<em>average pooling</em>). El pooling reduce la resolución a la mitad, abarata las capas siguientes y hace la representación algo más tolerante a pequeños desplazamientos. Al final de muchas redes modernas, un <em>global average pooling</em> promedia cada mapa completo en un solo número.</p>
+</div>
+
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-1-1-max-pooling.jpg"><source src="videos/2-1-1-max-pooling.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-1-1-max-pooling.vtt" default></video><figcaption><span><b>Video</b> · Max pooling</span><span class="t">0:39</span></figcaption></figure></div>
+<figure class="fig" id="fb">
+<div class="fig-h"><b>Filtro, ReLU y pooling sobre una imagen</b><span>Imagen de 120×120 píxeles generada en tu navegador</span></div>
+<div class="fig-b">
+<div class="stage" id="b-stage" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-height:0">
+<div style="position:relative;aspect-ratio:1/1"><canvas id="b-in" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Imagen original"></canvas></div>
+<div style="position:relative;aspect-ratio:1/1;border-left:1px solid var(--rule)"><canvas id="b-conv" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Mapa tras la convolución"></canvas></div>
+<div style="position:relative;aspect-ratio:1/1;border-left:1px solid var(--rule)"><canvas id="b-pool" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Mapa tras ReLU y pooling"></canvas></div>
+</div>
+<div class="ctl">
+<label>Filtro<select id="b-k"><option value="vert">Borde vertical</option><option value="hor">Borde horizontal</option><option value="diag">Borde diagonal</option><option value="lap">Laplaciano (todos los bordes)</option><option value="blur">Desenfoque 5×5</option></select></label>
+<label>Pooling<select id="b-pt"><option value="max">Max pooling</option><option value="avg">Average pooling</option></select></label>
+<label>Tamaño del pooling<select id="b-ps"><option value="2">2×2</option><option value="4">4×4</option><option value="8">8×8</option></select></label>
+<div class="readout full" id="b-out"></div>
+</div>
+</div>
+<figcaption class="cap">De izquierda a derecha: imagen original, salida de la convolución (carmín positivo, prusia negativo) y resultado de ReLU seguido de pooling.</figcaption>
+</figure>
+
+<div class="read">
+<h3>¿Cuántos parámetros y cuánto ve cada neurona?</h3>
+<p>Una capa convolucional con \(F\) filtros de \(k\times k\) sobre \(C\) canales tiene \((k\cdot k\cdot C+1)\cdot F\) parámetros, <em>sin importar el tamaño de la imagen</em>. El <strong>campo receptivo</strong>, la región de la entrada que influye en una neurona, crece con la profundidad: dos capas de 3×3 ven 5×5 píxeles, tres capas ven 7×7, y el pooling o el stride lo amplían aún más rápido.</p>
+</div>
+
+<figure class="fig" id="fc">
+<div class="fig-h"><b>Calculadora de una capa Conv2D</b><span>Compara con una capa densa que produjera la misma salida</span></div>
+<div class="fig-b">
+<div class="stage" style="min-height:0"><div id="c-res" style="padding:20px"></div></div>
+<div class="ctl">
+<label><span class="row"><span>Alto y ancho de la entrada</span> <output for="c-n"></output></span><input type="range" id="c-n" min="8" max="256" step="8" value="32"></label>
+<label><span class="row"><span>Canales de entrada \(C\)</span> <output for="c-c"></output></span><input type="range" id="c-c" min="1" max="256" step="1" value="3"></label>
+<label><span class="row"><span>Filtros \(F\)</span> <output for="c-f"></output></span><input type="range" id="c-f" min="1" max="512" step="1" value="32"></label>
+<label>Tamaño del filtro \(k\)<select id="c-k"><option>1</option><option selected>3</option><option>5</option><option>7</option></select></label>
+<label>Stride \(s\)<select id="c-s"><option>1</option><option>2</option></select></label>
+<label>Padding<select id="c-p"><option value="same">same</option><option value="valid">valid</option></select></label>
+</div>
+</div>
+</figure>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy"><code class="language-python">import numpy as np
+
+def conv2d(x, k, stride=1, padding=0):
+    &quot;&quot;&quot;Convolución 2D de un canal, tal como la implementan las librerías de deep learning
+    (técnicamente es una correlación cruzada: el filtro no se invierte).&quot;&quot;&quot;
+    if padding:
+        x = np.pad(x, padding)                      # rellena con ceros alrededor
+    kh, kw = k.shape
+    H = (x.shape[0] - kh) // stride + 1             # ⌊(n + 2p − k)/s⌋ + 1
+    W = (x.shape[1] - kw) // stride + 1
+    y = np.zeros((H, W))
+    for i in range(H):
+        for j in range(W):
+            parche = x[i * stride:i * stride + kh, j * stride:j * stride + kw]
+            y[i, j] = np.sum(parche * k)            # producto punto entre la ventana y el filtro
+    return y
+
+def max_pool(x, tam=2):
+    H, W = x.shape[0] // tam, x.shape[1] // tam
+    return x[:H * tam, :W * tam].reshape(H, tam, W, tam).max(axis=(1, 3))
+
+img = np.zeros((6, 6)); img[:, 3:] = 1.0            # izquierda negra, derecha blanca
+sobel_x = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], dtype=float)
+print(conv2d(img, sobel_x))                         # responde solo cerca del borde vertical
+print(&quot;valid:&quot;, conv2d(img, sobel_x).shape,
+      &quot; same:&quot;, conv2d(img, sobel_x, padding=1).shape,
+      &quot; stride 2:&quot;, conv2d(img, sobel_x, padding=1, stride=2).shape)
+print(max_pool(np.arange(16.0).reshape(4, 4)))</code></pre><pre data-tab="Keras"><code class="language-python">import numpy as np
+import keras
+from keras import layers
+
+capa = layers.Conv2D(filters=1, kernel_size=3, padding=&quot;valid&quot;, use_bias=False)
+x = img.reshape(1, 6, 6, 1)                          # (lote, alto, ancho, canales)
+capa.build(x.shape)
+capa.set_weights([sobel_x.reshape(3, 3, 1, 1)])      # (k, k, canales de entrada, filtros)
+y = keras.ops.convert_to_numpy(capa(x))[0, :, :, 0]
+print(&quot;¿Coincide con NumPy?&quot;, np.allclose(y, conv2d(img, sobel_x)))</code></pre><pre data-tab="Parámetros"><code class="language-python">import keras
+from keras import layers
+
+conv = keras.Sequential([keras.Input(shape=(28, 28, 1)), layers.Conv2D(32, 3, padding=&quot;same&quot;)])
+densa = keras.Sequential([keras.Input(shape=(28 * 28,)), layers.Dense(28 * 28 * 32)])
+print(f&quot;Conv2D 3×3 con 32 filtros:        {conv.count_params():&gt;12,} parámetros&quot;)   # (3·3·1 + 1)·32
+print(f&quot;Dense con la misma salida 28·28·32: {densa.count_params():&gt;12,} parámetros&quot;)
+
+for nombre in [&quot;VGG16&quot;, &quot;ResNet50&quot;, &quot;MobileNetV2&quot;]:
+    modelo = getattr(keras.applications, nombre)(weights=None)   # solo la arquitectura
+    print(f&quot;{nombre:12s} {len(modelo.layers):4d} capas  {modelo.count_params():&gt;12,} parámetros&quot;)</code></pre></div>
+</section>
+
+<section class="sec" id="s2">
+<h2><span class="n">2.1.2</span>Arquitecturas CNN y tareas de visión</h2>
+<div class="read">
+<p>Las arquitecturas clásicas siguen el mismo patrón: bloques de convolución que <strong>reducen la resolución espacial y aumentan el número de canales</strong>, hasta que unas pocas capas finales (densas o un pooling global) producen la predicción. Cada generación resolvió un obstáculo para entrenar redes más profundas.</p>
+<ul>
+<li><strong>LeNet-5</strong> (LeCun et al., 1998): dos convoluciones de 5×5 con pooling y tres capas densas; unos 60 mil parámetros. Reconocía dígitos manuscritos en cheques bancarios.</li>
+<li><strong>AlexNet</strong> (2012): la misma idea a gran escala, con ReLU, dropout y entrenamiento en GPU. Su victoria en ImageNet inició la era del aprendizaje profundo.</li>
+<li><strong>VGG</strong> (Simonyan y Zisserman, 2015): solo filtros de 3×3 apilados. Dos capas de 3×3 cubren el mismo campo receptivo que una de 5×5 con menos parámetros (\(2\cdot9C^2\) frente a \(25C^2\)) y una no linealidad extra. VGG-16 tiene 138 millones de parámetros, casi todos en las capas densas finales.</li>
+<li><strong>ResNet</strong> (He et al., 2016): con redes «planas» muy profundas, el error de <em>entrenamiento</em> empeoraba al agregar capas (problema de degradación). La solución fue la <strong>conexión residual</strong>.</li>
+</ul>
+</div>
+
+<figure class="fig" id="fd">
+<div class="fig-h"><b>Resolución y canales a lo largo de la red</b><span>Forma de la salida de cada etapa</span></div>
+<div class="fig-b">
+<div class="stage"><svg id="d-svg" aria-label="Resolución espacial y número de canales por etapa"></svg></div>
+<div class="ctl">
+<label>Arquitectura<select id="d-a"><option value="lenet">LeNet-5</option><option value="vgg" selected>VGG-16</option><option value="resnet">ResNet-34</option></select></label>
+<div class="readout full" id="d-out"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--pru)"></i>Alto y ancho del mapa</span><span class="key"><i style="background:var(--car)"></i>Número de canales</span>Ambos ejes en escala logarítmica (base 2). Las etapas siguen el orden de la red, de la entrada a la salida.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Conexiones residuales</h3>
+<p>Un bloque residual no aprende la transformación completa \(H(\mathbf{x})\), sino la diferencia respecto de la identidad:</p>
+$$\mathbf{y} = F(\mathbf{x}) + \mathbf{x}, \qquad \frac{\partial\mathbf{y}}{\partial\mathbf{x}} = \frac{\partial F}{\partial\mathbf{x}} + I.$$
+<p>Si la mejor opción para un bloque es no hacer nada, le basta con llevar \(F\) a cero. Y el término \(I\) en la derivada abre un «atajo» por el que el gradiente llega a las primeras capas sin multiplicarse una y otra vez por factores pequeños. Con esta idea se entrenaron redes de 152 capas que ganaron ImageNet 2015. Las conexiones residuales reaparecen en el Transformer (cuaderno 2.4).</p>
+</div>
+
+<figure class="fig" id="fe">
+<div class="fig-h"><b>El gradiente en una red profunda, con y sin atajos</b><span>Red de ancho 16 con pesos aleatorios, calculada en tu navegador</span></div>
+<div class="fig-b">
+<div class="stage"><svg id="e-svg" aria-label="Norma del gradiente por capa"></svg></div>
+<div class="ctl">
+<label><span class="row"><span>Profundidad (capas)</span> <output for="e-L"></output></span><input type="range" id="e-L" min="5" max="60" step="1" value="30"></label>
+<label><span class="row"><span>Escala de inicialización</span> <output for="e-g"></output></span><input type="range" id="e-g" min="0.5" max="1.5" step="0.05" value="0.8"></label>
+<label>Activación<select id="e-act"><option value="tanh">tanh</option><option value="sig">sigmoide</option><option value="relu">ReLU</option></select></label>
+<div class="btns"><button type="button" class="ghost" id="e-new">Otros pesos</button></div>
+<div class="readout full" id="e-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--ink)"></i>Red plana \(\mathbf{h}_{l+1}=\phi(W_l\mathbf{h}_l)\)</span><span class="key"><i style="background:var(--car)"></i>Red residual \(\mathbf{h}_{l+1}=\mathbf{h}_l+W_l\,\phi(\mathbf{h}_l)\)</span>Norma de \(\partial\mathcal{L}/\partial\mathbf{h}_l\) relativa a la última capa, en escala logarítmica; promedio de 8 entradas aleatorias.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Panorama de tareas de visión</h3>
+<p>La misma columna vertebral convolucional (<em>backbone</em>) sirve para tareas distintas cambiando la «cabeza» de la red y la forma de la salida:</p>
+<ul>
+<li><strong>Clasificación</strong>: una etiqueta por imagen (softmax sobre las clases).</li>
+<li><strong>Detección de objetos</strong>: para cada objeto, una caja \((x_1,y_1,x_2,y_2)\) y una clase. Hay detectores de dos etapas (Faster R-CNN: proponen regiones y luego las clasifican) y de una etapa (YOLO, SSD: predicen cajas directamente sobre una rejilla, más rápidos). Una caja se considera correcta si su <strong>IoU</strong> (intersección sobre unión) con la caja real supera un umbral, típicamente 0.5; la métrica global es el <em>mAP</em>.</li>
+<li><strong>Segmentación semántica</strong>: una clase por píxel (FCN, U-Net), sin distinguir entre objetos de la misma clase.</li>
+<li><strong>Segmentación de instancias</strong>: una máscara por objeto (Mask R-CNN); dos personas reciben máscaras distintas.</li>
+</ul>
+</div>
+
+<figure class="fig" id="ff">
+<div class="fig-h"><b>Cuatro tareas sobre la misma escena</b><span>En «Detección» puedes arrastrar la caja predicha del auto</span></div>
+<div class="fig-b">
+<div class="stage"><svg id="f-svg" aria-label="Escena con las salidas de cada tarea de visión"></svg></div>
+<div class="ctl">
+<label>Tarea<select id="f-t"><option value="cls">Clasificación</option><option value="det" selected>Detección</option><option value="sem">Segmentación semántica</option><option value="ins">Segmentación de instancias</option></select></label>
+<div class="readout full" id="f-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap">Escena dibujada para ilustrar las salidas; no es la predicción de un modelo. En detección, la caja negra es la anotación real y la carmín punteada la predicción.</figcaption>
+</figure>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="CNN con Keras (MNIST)"><code class="language-python">import numpy as np
+import keras
+from keras import layers
+
+(x_tr, y_tr), (x_te, y_te) = keras.datasets.mnist.load_data()
+x_tr = x_tr[..., None].astype(&quot;float32&quot;) / 255.0      # (n, 28, 28, 1) en [0, 1]
+x_te = x_te[..., None].astype(&quot;float32&quot;) / 255.0
+
+keras.utils.set_random_seed(0)
+lenet = keras.Sequential([                              # LeNet-5 con activaciones modernas
+    keras.Input(shape=(28, 28, 1)),
+    layers.Conv2D(6, 5, padding=&quot;same&quot;, activation=&quot;relu&quot;),   # 28×28×6
+    layers.AveragePooling2D(2),                              # 14×14×6
+    layers.Conv2D(16, 5, activation=&quot;relu&quot;),                 # 10×10×16
+    layers.AveragePooling2D(2),                              # 5×5×16
+    layers.Flatten(),
+    layers.Dense(120, activation=&quot;relu&quot;),
+    layers.Dense(84, activation=&quot;relu&quot;),
+    layers.Dense(10, activation=&quot;softmax&quot;),
+])
+lenet.compile(optimizer=&quot;adam&quot;, loss=&quot;sparse_categorical_crossentropy&quot;, metrics=[&quot;accuracy&quot;])
+lenet.summary()
+lenet.fit(x_tr, y_tr, epochs=3, batch_size=128, validation_split=0.1, verbose=2)
+print(&quot;exactitud en prueba:&quot;, round(lenet.evaluate(x_te, y_te, verbose=0)[1], 4))   # en MNIST real suele quedar entre 98 y 99 %</code></pre><pre data-tab="Mapas de activación"><code class="language-python">import matplotlib.pyplot as plt
+
+primera = keras.Model(lenet.inputs[0], lenet.layers[0].output)  # salida de la primera Conv2D
+mapas = primera.predict(x_te[:1], verbose=0)[0]                  # (28, 28, 6)
+filtros = lenet.layers[0].get_weights()[0][:, :, 0, :]          # (5, 5, 6)
+
+fig, ax = plt.subplots(2, 7, figsize=(12, 3.8))
+ax[0, 0].imshow(x_te[0, :, :, 0], cmap=&quot;gray&quot;); ax[0, 0].set_title(&quot;entrada&quot;)
+ax[1, 0].axis(&quot;off&quot;)
+for c in range(6):
+    ax[0, c + 1].imshow(filtros[:, :, c], cmap=&quot;RdBu_r&quot;); ax[0, c + 1].set_title(f&quot;filtro {c}&quot;)
+    ax[1, c + 1].imshow(mapas[:, :, c], cmap=&quot;magma&quot;); ax[1, c + 1].set_title(f&quot;mapa {c}&quot;)
+for a in ax.ravel(): a.set_xticks([]); a.set_yticks([])
+plt.tight_layout(); plt.show()</code></pre><pre data-tab="Bloque residual"><code class="language-python">import keras
+from keras import layers
+
+def bloque_residual(x, filtros, stride=1):
+    atajo = x
+    y = layers.Conv2D(filtros, 3, strides=stride, padding=&quot;same&quot;, use_bias=False)(x)
+    y = layers.BatchNormalization()(y)
+    y = layers.Activation(&quot;relu&quot;)(y)
+    y = layers.Conv2D(filtros, 3, padding=&quot;same&quot;, use_bias=False)(y)
+    y = layers.BatchNormalization()(y)
+    if stride != 1 or x.shape[-1] != filtros:              # proyección 1×1 si cambian las dimensiones
+        atajo = layers.Conv2D(filtros, 1, strides=stride, use_bias=False)(x)
+        atajo = layers.BatchNormalization()(atajo)
+    return layers.Activation(&quot;relu&quot;)(layers.Add()([y, atajo]))   # F(x) + x
+
+entrada = keras.Input(shape=(32, 32, 3))
+x = layers.Conv2D(32, 3, padding=&quot;same&quot;, activation=&quot;relu&quot;)(entrada)
+for filtros, stride in [(32, 1), (32, 1), (64, 2), (64, 1), (128, 2), (128, 1)]:
+    x = bloque_residual(x, filtros, stride)
+x = layers.GlobalAveragePooling2D()(x)
+salida = layers.Dense(10, activation=&quot;softmax&quot;)(x)
+mini_resnet = keras.Model(entrada, salida, name=&quot;mini_resnet&quot;)
+print(f&quot;mini ResNet: {mini_resnet.count_params():,} parámetros&quot;)
+
+(xc_tr, yc_tr), (xc_te, yc_te) = keras.datasets.cifar10.load_data()
+xc_tr, xc_te = xc_tr.astype(&quot;float32&quot;) / 255.0, xc_te.astype(&quot;float32&quot;) / 255.0
+mini_resnet.compile(optimizer=keras.optimizers.Adam(1e-3), loss=&quot;sparse_categorical_crossentropy&quot;, metrics=[&quot;accuracy&quot;])
+mini_resnet.fit(xc_tr[:10000], yc_tr[:10000], epochs=2, batch_size=128, validation_data=(xc_te[:2000], yc_te[:2000]), verbose=2)</code></pre><pre data-tab="IoU"><code class="language-python">import numpy as np
+
+def iou(a, b):
+    &quot;&quot;&quot;Intersección sobre unión de dos cajas (x1, y1, x2, y2).&quot;&quot;&quot;
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+    area = lambda c: (c[2] - c[0]) * (c[3] - c[1])
+    return inter / (area(a) + area(b) - inter)
+
+real = (50, 40, 150, 120)
+for pred in [(50, 40, 150, 120), (60, 50, 160, 130), (100, 80, 200, 160)]:
+    v = iou(real, pred)
+    print(pred, f&quot;IoU = {v:.2f}&quot;, &quot;-&gt; acierto&quot; if v &gt;= 0.5 else &quot;-&gt; fallo (umbral 0.5)&quot;)</code></pre></div>
+</section>
+
+<section class="sec" id="claves">
+<h2>Ideas clave</h2>
+<div class="take read"><ul>
+<li>Las CNN usan conexiones locales y pesos compartidos: pocos parámetros y equivariancia a traslaciones.</li>
+<li>El tamaño de salida es \(\lfloor (n+2p-k)/s\rfloor+1\); los parámetros de una capa son \((k^2C+1)F\) y no dependen del tamaño de la imagen.</li>
+<li>Pooling y stride reducen la resolución y amplían el campo receptivo.</li>
+<li>Las arquitecturas reducen la resolución y aumentan los canales; VGG apila filtros de 3×3; ResNet suma la entrada a la salida de cada bloque para que el gradiente fluya.</li>
+<li>Clasificación, detección y segmentación comparten backbone y difieren en la cabeza y en la salida; la detección se evalúa con IoU y mAP.</li>
+</ul></div>
+</section>
+
+<section class="sec" id="ejercicios">
+<h2>Ejercicios</h2>
+<ol class="ex read">
+<li>Una entrada de 32×32×3 pasa por Conv2D(16, 5, padding="valid"), MaxPool 2×2, Conv2D(32, 3, padding="same", strides=2). Calcula la forma de cada salida y el número de parámetros. Verifícalo con <code>model.summary()</code>.<span class="lvl">Básico</span></li>
+<li>Diseña a mano un filtro de 3×3 que detecte bordes diagonales y pruébalo con la función <code>conv2d</code> sobre una imagen con una diagonal.<span class="lvl">Básico</span></li>
+<li>Muestra que tres capas de 3×3 tienen el mismo campo receptivo que una de 7×7 y compara su número de parámetros para \(C\) canales de entrada y de salida.<span class="lvl">Intermedio</span></li>
+<li>En la figura del gradiente, con activación tanh, ¿qué escala de inicialización mantiene estable la red plana con 60 capas? ¿Por qué la red residual tolera un rango mucho mayor?<span class="lvl">Intermedio</span></li>
+<li>Entrena la mini ResNet en CIFAR-10 con y sin las conexiones residuales (reemplaza <code>Add</code> por la salida de la rama). Compara las curvas de pérdida de entrenamiento.<span class="lvl">Avanzado</span></li>
+<li>Implementa la supresión de no máximos (NMS): dada una lista de cajas con puntajes, conserva la de mayor puntaje y elimina las que tengan IoU mayor que 0.5 con ella; repite.<span class="lvl">Avanzado</span></li>
+</ol>
+</section>
+
+<section class="sec" id="refs">
+<h2>Referencias</h2>
+<ul class="refs read">
+<li>Goodfellow, I., Bengio, Y. y Courville, A. (2016). <em>Deep Learning</em>. MIT Press. Capítulo 9.</li>
+<li>Géron, A. (2022). <em>Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow</em> (3.ª ed.). Capítulo 14.</li>
+<li>LeCun, Y., Bottou, L., Bengio, Y. y Haffner, P. (1998). Gradient-based learning applied to document recognition. <em>Proceedings of the IEEE</em>, 86(11), 2278–2324.</li>
+<li>Simonyan, K. y Zisserman, A. (2015). Very deep convolutional networks for large-scale image recognition. <em>ICLR</em>.</li>
+<li>He, K., Zhang, X., Ren, S. y Sun, J. (2016). Deep residual learning for image recognition. <em>CVPR</em>.</li>
+<li>Zhang, A. et al. (2023). <em>Dive into Deep Learning</em>, capítulos 7, 8 y 14. <a href="https://d2l.ai">d2l.ai</a></li>
+</ul>
+</section>
+<footer class="foot"><a href="1-4.html">← 1.4 Evaluación y Ajuste de Modelos</a><a href="2-2.html">2.2 Transferencia de Aprendizaje →</a></footer></main>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="vendor/highlight.min.js"></script>
+<script src="assets/nb.js"></script>
+<script>
+{
+const { ctx, live, range, col, rgb, plot, fx, rng, randn } = NB;
+const $ = id => document.getElementById(id);
+const KS = {
+  vert: [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], hor: [[-1, -2, -1], [0, 0, 0], [1, 2, 1]],
+  blur: [[1, 1, 1], [1, 1, 1], [1, 1, 1]].map(r => r.map(v => v / 9)), sharp: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]],
+  id: [[0, 0, 0], [0, 1, 0], [0, 0, 0]], diag: [[0, 1, 2], [-1, 0, 1], [-2, -1, 0]], lap: [[1, 1, 1], [1, -8, 1], [1, 1, 1]]
+};
+const nf = v => Number(v).toLocaleString('es-EC');
+
+/* ---------- A. Convolución paso a paso ---------- */
+{
+  const svg = $('a-svg');
+  const X = ['0000000', '0111110', '0001000', '0001000', '0001000', '0001000', '0000000'].map(r => [...r].map(Number));
+  let idx = 0, timer = 0;
+  const P = () => +$('a-p').value, S = () => +$('a-s').value, K = () => KS[$('a-k').value];
+  const padded = () => { const p = P(), n = 7 + 2 * p; return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => { const a = i - p, b = j - p; return a >= 0 && a < 7 && b >= 0 && b < 7 ? X[a][b] : null; })); };
+  const osz = () => Math.floor((7 + 2 * P() - 3) / S()) + 1;
+  function out(i, j) { const xp = padded(), k = K(), s = S(); let v = 0; for (let m = 0; m < 3; m++) for (let n = 0; n < 3; n++) v += (xp[i * s + m][j * s + n] || 0) * k[m][n]; return v; }
+  const vfmt = v => Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)).replace('-', '−') : fx(v, 2);
+  function draw() {
+    const W = svg.clientWidth, H = svg.clientHeight, xp = padded(), N = xp.length, o = osz(), k = K(), s = S(), p = P();
+    if (idx >= o * o) idx = o * o - 1;
+    const wide = W >= 600, gap = 34;
+    const cs = wide ? Math.min((W - 2 * gap - 24) / (N + 3 + o), (H - 50) / N, 46) : Math.min((W - gap - 16) / (N + 3), (H - 80) / (N + o), 40);
+    const x0 = 12, y0 = 30, kx = x0 + N * cs + gap, ky = y0 + (N - 3) * cs / 2;
+    const ox = wide ? kx + 3 * cs + gap : x0, oy = wide ? y0 + (N - o) * cs / 2 : y0 + N * cs + 40;
+    const ink = col('--ink'), mute = col('--mute'), rule = col('--rule'), bg = col('--bg'), car = rgb('--car'), pru = rgb('--pru'), b = rgb('--bg');
+    const shade = (v, mx) => { const c = v >= 0 ? car : pru, a = Math.min(1, Math.abs(v) / mx) * 0.75; return `rgb(${b.map((q, i) => Math.round(q + (c[i] - q) * a)).join(',')})`; };
+    const fs = Math.max(10, Math.min(15, cs * 0.38));
+    let g = `<text x="${x0}" y="${y0 - 10}" font-size="13" font-weight="600" fill="${ink}">Entrada ${N}×${N}${p ? ' (con padding)' : ''}</text>`;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const v = xp[i][j], x = x0 + j * cs, y = y0 + i * cs;
+      g += v == null ? `<rect x="${x + 1}" y="${y + 1}" width="${cs - 2}" height="${cs - 2}" fill="none" stroke="${mute}" stroke-dasharray="2 3"/>`
+        : `<rect x="${x + 1}" y="${y + 1}" width="${cs - 2}" height="${cs - 2}" rx="2" fill="${v ? ink : bg}" stroke="${rule}"/><text x="${x + cs / 2}" y="${y + cs / 2 + fs / 3}" text-anchor="middle" font-size="${fs}" fill="${v ? bg : mute}">${v}</text>`;
+    }
+    const ci = Math.floor(idx / o), cj = idx % o;
+    g += `<rect x="${x0 + cj * s * cs}" y="${y0 + ci * s * cs}" width="${3 * cs}" height="${3 * cs}" fill="${col('--car', .12)}" stroke="${col('--car')}" stroke-width="3" rx="3"/>`;
+    g += `<text x="${kx}" y="${ky - 10}" font-size="13" font-weight="600" fill="${ink}">Filtro 3×3</text>`;
+    const km = Math.max(...k.flat().map(Math.abs));
+    for (let m = 0; m < 3; m++) for (let n = 0; n < 3; n++) { const x = kx + n * cs, y = ky + m * cs; g += `<rect x="${x + 1}" y="${y + 1}" width="${cs - 2}" height="${cs - 2}" rx="2" fill="${shade(k[m][n], km)}" stroke="${rule}"/><text x="${x + cs / 2}" y="${y + cs / 2 + fs / 3}" text-anchor="middle" font-size="${Math.max(9, fs - 2)}" fill="${ink}">${vfmt(k[m][n])}</text>`; }
+    g += `<text x="${ox}" y="${oy - 10}" font-size="13" font-weight="600" fill="${ink}">Salida ${o}×${o}</text>`;
+    let mx = 1e-9; for (let i = 0; i < o; i++) for (let j = 0; j < o; j++) mx = Math.max(mx, Math.abs(out(i, j)));
+    for (let i = 0; i < o; i++) for (let j = 0; j < o; j++) {
+      const t = i * o + j, x = ox + j * cs, y = oy + i * cs, v = out(i, j), done = t <= idx;
+      g += `<rect data-t="${t}" x="${x + 1}" y="${y + 1}" width="${cs - 2}" height="${cs - 2}" rx="2" fill="${done ? shade(v, mx) : bg}" stroke="${t === idx ? ink : rule}" stroke-width="${t === idx ? 3 : 1}" style="cursor:pointer"/>`;
+      if (done) g += `<text x="${x + cs / 2}" y="${y + cs / 2 + fs / 3}" text-anchor="middle" font-size="${Math.max(9, fs - 2)}" fill="${ink}" pointer-events="none">${vfmt(v)}</text>`;
+    }
+    svg.innerHTML = g;
+    const terms = []; for (let m = 0; m < 3; m++) for (let n = 0; n < 3; n++) { const v = xp[ci * s + m][cj * s + n] || 0; if (v && k[m][n]) terms.push(`(${vfmt(v)})(${vfmt(k[m][n])})`); }
+    $('a-out').innerHTML = `Posición (${ci}, ${cj}): ventana desde la fila ${ci * s}, columna ${cj * s}<br>Y = ${terms.length ? terms.join(' + ') : '0'} = <b>${vfmt(out(ci, cj))}</b><br>Tamaño: ⌊(7 + 2·${p} − 3)/${s}⌋ + 1 = <b>${o}</b>`;
+  }
+  const go = d => { const n = osz() * osz(); idx = (idx + d + n) % n; draw(); };
+  $('a-next').addEventListener('click', () => go(1)); $('a-prev').addEventListener('click', () => go(-1));
+  $('a-play').addEventListener('click', () => {
+    if (timer) { clearInterval(timer); timer = 0; $('a-play').textContent = 'Reproducir'; return; }
+    $('a-play').textContent = 'Pausar'; idx = -1;
+    timer = setInterval(() => { idx++; if (idx >= osz() * osz()) { idx = osz() * osz() - 1; clearInterval(timer); timer = 0; $('a-play').textContent = 'Reproducir'; } draw(); }, 450);
+  });
+  ['a-k', 'a-p', 'a-s'].forEach(id => $(id).addEventListener('change', () => { idx = 0; draw(); }));
+  svg.addEventListener('click', e => { const t = e.target.dataset && e.target.dataset.t; if (t != null) { idx = +t; draw(); } });
+  live($('fa').querySelector('.stage'), draw);
+}
+
+/* ---------- B. Filtro, ReLU y pooling sobre una imagen ---------- */
+{
+  const N = 120, img = new Float64Array(N * N);
+  {
+    const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.fillStyle = '#fff';
+    g.beginPath(); g.arc(34, 34, 20, 0, 7); g.fill();
+    g.save(); g.translate(88, 32); g.rotate(Math.PI / 4); g.fillRect(-15, -15, 30, 30); g.restore();
+    for (let i = 0; i < 5; i++) g.fillRect(10 + i * 10, 70, 5, 40);
+    g.font = 'bold 34px Georgia, serif'; g.fillText('UG', 64, 106);
+    const d = g.getImageData(0, 0, N, N).data; for (let i = 0; i < N * N; i++) img[i] = d[i * 4] / 255;
+  }
+  const B5 = Array.from({ length: 5 }, () => Array(5).fill(1 / 25));
+  function conv(k) {
+    const r = k.length >> 1, o = new Float64Array(N * N);
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { let s = 0; for (let m = -r; m <= r; m++) for (let n = -r; n <= r; n++) { const a = i + m, b = j + n; if (a >= 0 && a < N && b >= 0 && b < N) s += img[a * N + b] * k[m + r][n + r]; } o[i * N + j] = s; }
+    return o;
+  }
+  function paint(cv, arr, n, mode) {
+    const { g, W, H } = ctx(cv), off = document.createElement('canvas'); off.width = off.height = n;
+    const og = off.getContext('2d'), im = og.createImageData(n, n), b = rgb('--bg'), ink = rgb('--ink'), car = rgb('--car'), pru = rgb('--pru');
+    let mx = 1e-9; for (const v of arr) mx = Math.max(mx, Math.abs(v));
+    for (let i = 0; i < n * n; i++) {
+      const v = arr[i]; let c, a;
+      if (mode === 'gray') { c = ink; a = 1 - v; c = [b[0] + (ink[0] - b[0]) * (1 - v), b[1] + (ink[1] - b[1]) * (1 - v), b[2] + (ink[2] - b[2]) * (1 - v)]; }
+      else { const t = Math.min(1, Math.abs(v) / mx), cc = v >= 0 ? car : pru; c = b.map((q, k) => q + (cc[k] - q) * t); }
+      im.data[i * 4] = c[0]; im.data[i * 4 + 1] = c[1]; im.data[i * 4 + 2] = c[2]; im.data[i * 4 + 3] = 255;
+    }
+    og.putImageData(im, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(off, 0, 0, W, H);
+  }
+  function draw() {
+    const kn = $('b-k').value, k = kn === 'blur' ? B5 : KS[kn], c = conv(k), ps = +$('b-ps').value, avg = $('b-pt').value === 'avg', m = N / ps, pool = new Float64Array(m * m);
+    for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) { let s = 0, mx = 0; for (let a = 0; a < ps; a++) for (let b = 0; b < ps; b++) { const v = Math.max(0, c[(i * ps + a) * N + j * ps + b]); s += v; mx = Math.max(mx, v); } pool[i * m + j] = avg ? s / (ps * ps) : mx; }
+    paint($('b-in'), img, N, 'gray'); paint($('b-conv'), c, N, 'div'); paint($('b-pool'), pool, m, 'div');
+    $('b-out').innerHTML = `Entrada ${N}×${N} → convolución ${N}×${N} (padding same) → ReLU → ${avg ? 'average' : 'max'} pooling <b>${m}×${m}</b><br>El pooling conserva ${(100 / (ps * ps)).toFixed(ps > 2 ? 1 : 0)}&nbsp;% de los valores.`;
+  }
+  ['b-k', 'b-pt', 'b-ps'].forEach(id => $(id).addEventListener('change', draw));
+  live($('b-stage'), draw);
+}
+
+/* ---------- C. Calculadora Conv2D ---------- */
+{
+  const n = range('c-n', v => v, () => draw()), C = range('c-c', v => v, () => draw()), F = range('c-f', v => v, () => draw());
+  function draw() {
+    const k = +$('c-k').value, s = +$('c-s').value, same = $('c-p').value === 'same', N = n();
+    const o = same ? Math.ceil(N / s) : Math.floor((N - k) / s) + 1;
+    if (o < 1) { $('c-res').innerHTML = '<p>El filtro es más grande que la entrada con padding «valid».</p>'; return; }
+    const pc = (k * k * C() + 1) * F(), pd = (N * N * C() + 1) * (o * o * F());
+    const card = (lab, val, sub, big) => `<div style="padding:14px 0;border-bottom:1px solid var(--rule)"><div style="color:var(--mute);font-size:14px">${lab}</div><div style="font-size:${big ? 'clamp(26px,4vw,40px)' : '24px'};font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere">${val}</div>${sub ? `<div style="color:var(--mute);font-size:14px">${sub}</div>` : ''}</div>`;
+    $('c-res').innerHTML = card('Forma de la salida', `${o} × ${o} × ${F()}`, same ? `padding same: ⌈${N}/${s}⌉ = ${o}` : `⌊(${N} − ${k})/${s}⌋ + 1 = ${o}`) +
+      card('Parámetros de la capa Conv2D', nf(pc), `(${k}·${k}·${C()} + 1) · ${F()}`, true) +
+      card('Capa densa con la misma entrada y salida', nf(pd), `(${N}·${N}·${C()} + 1) · (${o}·${o}·${F()})`, true) +
+      card('La densa necesita', `${nf(Math.round(pd / pc))} veces más`, 'parámetros que la convolucional');
+  }
+  ['c-k', 'c-s', 'c-p'].forEach(id => $(id).addEventListener('change', draw));
+  draw();
+}
+
+/* ---------- D. Resolución y canales por etapa ---------- */
+{
+  const svg = $('d-svg');
+  const A = {
+    lenet: { st: [['entrada', 32, 1], ['C1 conv 5×5', 28, 6], ['S2 pool', 14, 6], ['C3 conv 5×5', 10, 16], ['S4 pool', 5, 16], ['C5', 1, 120], ['F6', 1, 84], ['salida', 1, 10]], p: '≈ 61,7 mil', d: '5 capas con pesos (2 convolucionales y 3 densas en la variante de Keras)' },
+    vgg: { st: [['entrada', 224, 3], ['bloque 1 (2 conv)', 224, 64], ['pool', 112, 64], ['bloque 2 (2 conv)', 112, 128], ['pool', 56, 128], ['bloque 3 (3 conv)', 56, 256], ['pool', 28, 256], ['bloque 4 (3 conv)', 28, 512], ['pool', 14, 512], ['bloque 5 (3 conv)', 14, 512], ['pool', 7, 512], ['densa', 1, 4096], ['densa', 1, 4096], ['salida', 1, 1000]], p: '≈ 138,4 millones', d: '16 capas con pesos (13 conv de 3×3 y 3 densas); 124 millones de parámetros están en las densas' },
+    resnet: { st: [['entrada', 224, 3], ['conv 7×7 /2', 112, 64], ['max pool /2', 56, 64], ['etapa 1 (3 bloques)', 56, 64], ['etapa 2 (4 bloques)', 28, 128], ['etapa 3 (6 bloques)', 14, 256], ['etapa 4 (3 bloques)', 7, 512], ['pool global', 1, 512], ['salida', 1, 1000]], p: '≈ 21,8 millones', d: '34 capas con pesos: 16 bloques residuales de dos conv de 3×3, más la primera conv y la densa final' }
+  };
+  function draw() {
+    const a = A[$('d-a').value], st = a.st, W = svg.clientWidth, H = svg.clientHeight, narrow = W < 560;
+    const m = { l: 44, r: narrow ? 40 : 60, t: 18, b: narrow ? 96 : 84 }, n = st.length;
+    const X = i => m.l + (n === 1 ? 0 : i * (W - m.l - m.r) / (n - 1)), Y = v => H - m.b - Math.log2(v) / 12 * (H - m.t - m.b);
+    const ink = col('--ink'), mute = col('--mute'), rule = col('--rule'), car = col('--car'), pru = col('--pru'), bg = col('--bg');
+    let s = '';
+    for (const t of [1, 4, 16, 64, 256, 1024, 4096]) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${rule}"/><text x="${m.l - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="${mute}">${t}</text>`;
+    const line = (k, c) => `<path d="${st.map((q, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(q[k])).join('')}" fill="none" stroke="${c}" stroke-width="2.4"/>` + st.map((q, i) => `<circle cx="${X(i)}" cy="${Y(q[k])}" r="4.5" fill="${c}" stroke="${bg}" stroke-width="1.5"/>`).join('');
+    s += line(1, pru) + line(2, car);
+    st.forEach((q, i) => { s += `<text transform="translate(${X(i) + 4},${H - m.b + 12}) rotate(40)" font-size="11" fill="${ink}">${narrow ? q[0].split(' ')[0] : q[0]}</text>`; });
+    svg.innerHTML = s;
+    $('d-out').innerHTML = `<b>${a.p}</b> parámetros<br>${a.d}<br><br>` + st.map(q => `${q[0]}: ${q[1] > 1 ? q[1] + '×' + q[1] + '×' : ''}${q[2]}`).join('<br>');
+  }
+  $('d-a').addEventListener('change', draw);
+  live($('fd').querySelector('.stage'), draw);
+}
+
+/* ---------- E. Gradiente con y sin conexiones residuales ---------- */
+{
+  const svg = $('e-svg'), n = 16;
+  const Lv = range('e-L', v => v, () => draw()), gv = range('e-g', v => fx(v, 2), () => draw());
+  let seed = 3;
+  const F = { tanh: [Math.tanh, (z, a) => 1 - a * a, 1], sig: [z => 1 / (1 + Math.exp(-z)), (z, a) => a * (1 - a), 1], relu: [z => z > 0 ? z : 0, z => z > 0 ? 1 : 0, Math.SQRT2] };
+  function run(L, gsc, act, resid) {
+    const [f, df, gain] = F[act], r = rng(seed * 101 + (resid ? 7 : 0)), sd = gsc * gain / Math.sqrt(n), alpha = resid ? 1 / Math.sqrt(L) : 1;
+    const Ws = Array.from({ length: L }, () => Float64Array.from({ length: n * n }, () => randn(r) * sd));
+    const acc = new Float64Array(L + 1);
+    for (let t = 0; t < 8; t++) {
+      const h = [Float64Array.from({ length: n }, () => randn(r))], Z = [], A = [];
+      for (let l = 0; l < L; l++) {
+        const x = h[l], W = Ws[l], nx = new Float64Array(n);
+        if (resid) { const u = x.map(v => f(v)); A.push(u); for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < n; j++) s += W[i * n + j] * u[j]; nx[i] = x[i] + alpha * s; } }
+        else { const z = new Float64Array(n); for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < n; j++) s += W[i * n + j] * x[j]; z[i] = s; nx[i] = f(s); } Z.push(z); A.push(nx); }
+        h.push(nx);
+      }
+      let d = Float64Array.from(h[L]); const nL = Math.hypot(...d) || 1e-300; const norms = new Float64Array(L + 1); norms[L] = 1;
+      for (let l = L - 1; l >= 0; l--) {
+        const W = Ws[l], nd = new Float64Array(n);
+        if (resid) { for (let j = 0; j < n; j++) { let s = 0; for (let i = 0; i < n; i++) s += W[i * n + j] * d[i]; nd[j] = d[j] + alpha * s * df(h[l][j], A[l][j]); } }
+        else { const g = d.map((v, i) => v * df(Z[l][i], A[l][i])); for (let j = 0; j < n; j++) { let s = 0; for (let i = 0; i < n; i++) s += W[i * n + j] * g[i]; nd[j] = s; } }
+        d = nd; norms[l] = Math.hypot(...d) / nL;
+      }
+      for (let l = 0; l <= L; l++) acc[l] += Math.log10(Math.max(norms[l], 1e-300)) / 8;
+    }
+    return Array.from(acc, (v, l) => [l, 10 ** v]);
+  }
+  function draw() {
+    const L = Lv(), act = $('e-act').value, p = run(L, gv(), act, false), q = run(L, gv(), act, true);
+    const all = p.concat(q).map(v => v[1]).filter(v => v > 0 && isFinite(v));
+    const lo = Math.max(1e-30, Math.min(1e-2, ...all) / 3), hi = Math.max(10, ...all) * 3;
+    plot(svg, { x: [0, L], y: [lo, hi], logy: true, xl: 'capa l (0 = entrada)', series: [{ pts: p, color: col('--ink') }, { pts: q, color: col('--car'), w: 2.6 }], hlines: [{ y: 1, color: col('--mute') }] });
+    const e = v => v < 1e-3 || v > 1e3 ? v.toExponential(1).replace('-', '−') : fx(v, 3);
+    $('e-out').innerHTML = `Gradiente en la primera capa, relativo a la última:<br>Red plana: <b>${e(p[0][1])}</b><br>Red residual: <b>${e(q[0][1])}</b>` + (p[0][1] < 1e-3 ? '<br>La red plana casi no recibe gradiente en sus primeras capas.' : p[0][1] > 1e3 ? '<br>En la red plana el gradiente explota.' : '');
+  }
+  $('e-act').addEventListener('change', draw); $('e-new').addEventListener('click', () => { seed++; draw(); });
+  live($('fe').querySelector('.stage'), draw);
+}
+
+/* ---------- F. Tareas de visión ---------- */
+{
+  const svg = $('f-svg'), VW = 670, VH = 340;
+  const GT = { p1: [92, 146, 146, 300], p2: [176, 158, 226, 300], car: [318, 196, 532, 306], tree: [538, 40, 664, 300] };
+  let pred = [340, 212, 556, 318], drag = null;
+  const iou = (a, b) => { const w = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])), h = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])), I = w * h, ar = c => (c[2] - c[0]) * (c[3] - c[1]); return I / (ar(a) + ar(b) - I); };
+  const person = (x, y, fill, st) => `<circle cx="${x}" cy="${y}" r="15" fill="${fill}" ${st}/><rect x="${x - 17}" y="${y + 17}" width="34" height="70" rx="10" fill="${fill}" ${st}/><rect x="${x - 15}" y="${y + 82}" width="12" height="52" rx="5" fill="${fill}" ${st}/><rect x="${x + 3}" y="${y + 82}" width="12" height="52" rx="5" fill="${fill}" ${st}/>`;
+  const carS = (fill, st) => `<rect x="320" y="238" width="210" height="50" rx="14" fill="${fill}" ${st}/><path d="M362 240 L392 200 L470 200 L500 240 Z" fill="${fill}" ${st}/><circle cx="364" cy="290" r="16" fill="${fill}" ${st}/><circle cx="486" cy="290" r="16" fill="${fill}" ${st}/>`;
+  const tree = (fill, st, trunk) => `<rect x="590" y="190" width="20" height="110" fill="${trunk || fill}" ${st}/><circle cx="600" cy="130" r="58" fill="${fill}" ${st}/><circle cx="572" cy="160" r="32" fill="${fill}" ${st}/><circle cx="632" cy="160" r="30" fill="${fill}" ${st}/>`;
+  function draw() {
+    const t = $('f-t').value, ink = col('--ink'), mute = col('--mute'), soft = col('--soft'), bg = col('--bg'), car = col('--car'), pru = col('--pru'), grow = 'rgb(46,125,70)', amber = 'rgb(214,120,0)';
+    const base = col('--mute', .55), st = '';
+    let s = `<rect width="${VW}" height="${VH}" fill="${soft}"/><rect y="300" width="${VW}" height="40" fill="${col('--mute', .25)}"/>`;
+    s += tree(base, st) + carS(base, st) + person(119, 160, base, st) + person(201, 172, base, st);
+    if (t === 'sem' || t === 'ins') {
+      const o = 'opacity="0.78"';
+      s += tree(grow, o) + carS(pru, o) + person(119, 160, car, o) + person(201, 172, t === 'ins' ? amber : car, o);
+      const leg = t === 'sem' ? [[car, 'persona'], [pru, 'auto'], [grow, 'árbol']] : [[car, 'persona 1'], [amber, 'persona 2'], [pru, 'auto 1'], [grow, 'árbol 1']];
+      leg.forEach(([c, l], i) => { s += `<rect x="${14 + i * 104}" y="12" width="14" height="14" rx="3" fill="${c}"/><text x="${34 + i * 104}" y="24" font-size="14" fill="${ink}">${l}</text>`; });
+    }
+    if (t === 'cls') s += `<rect x="12" y="10" width="250" height="34" rx="6" fill="${bg}" stroke="${ink}"/><text x="24" y="33" font-size="16" font-weight="700" fill="${ink}">Etiqueta: «auto»</text>`;
+    if (t === 'det') {
+      for (const [k, b] of Object.entries(GT)) { const lab = { p1: 'persona', p2: 'persona', car: 'auto', tree: 'árbol' }[k]; s += `<rect x="${b[0]}" y="${b[1]}" width="${b[2] - b[0]}" height="${b[3] - b[1]}" fill="none" stroke="${ink}" stroke-width="2.5"/><rect x="${b[0]}" y="${b[1] - 20}" width="${lab.length * 8 + 14}" height="20" fill="${ink}"/><text x="${b[0] + 6}" y="${b[1] - 5}" font-size="13" fill="${bg}">${lab}</text>`; }
+      const v = iou(GT.car, pred), ok = v >= 0.5;
+      const I = [Math.max(GT.car[0], pred[0]), Math.max(GT.car[1], pred[1]), Math.min(GT.car[2], pred[2]), Math.min(GT.car[3], pred[3])];
+      if (I[2] > I[0] && I[3] > I[1]) s += `<rect x="${I[0]}" y="${I[1]}" width="${I[2] - I[0]}" height="${I[3] - I[1]}" fill="${col('--car', .18)}"/>`;
+      s += `<rect id="f-pred" x="${pred[0]}" y="${pred[1]}" width="${pred[2] - pred[0]}" height="${pred[3] - pred[1]}" fill="${col('--car', .04)}" stroke="${car}" stroke-width="3" stroke-dasharray="8 5" style="cursor:move"/>`;
+      s += `<rect x="${pred[2] - 82}" y="${pred[1] + 4}" width="78" height="22" rx="4" fill="${bg}" pointer-events="none"/><text x="${pred[2] - 8}" y="${pred[1] + 20}" text-anchor="end" font-size="14" font-weight="700" fill="${car}" pointer-events="none">IoU ${v.toFixed(2)}</text>`;
+      $('f-out').innerHTML = `IoU entre la predicción y la caja real del auto: <b>${v.toFixed(2)}</b><br>Con umbral 0.5: <b>${ok ? 'detección correcta' : 'no cuenta como acierto'}</b><br><br>Salida: 4 cajas, cada una con clase y puntaje.`;
+    }
+    if (t === 'cls') $('f-out').innerHTML = 'Una sola etiqueta para toda la imagen (la clase con mayor probabilidad). No dice dónde está el objeto ni cuántos hay.';
+    if (t === 'sem') $('f-out').innerHTML = 'Una clase por píxel. Las dos personas comparten el mismo color: la segmentación semántica no distingue objetos de la misma clase.';
+    if (t === 'ins') $('f-out').innerHTML = 'Una máscara por objeto. Cada persona recibe su propia máscara, aunque sean de la misma clase.';
+    svg.innerHTML = s;
+  }
+  svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  svg.addEventListener('pointerdown', e => { if (e.target.id === 'f-pred') { const p = pt(e); drag = [p.x - pred[0], p.y - pred[1]]; svg.setPointerCapture(e.pointerId); } });
+  svg.addEventListener('pointermove', e => { if (!drag) return; const p = pt(e), w = pred[2] - pred[0], h = pred[3] - pred[1]; const x = Math.max(0, Math.min(VW - w, p.x - drag[0])), y = Math.max(0, Math.min(VH - h, p.y - drag[1])); pred = [x, y, x + w, y + h]; draw(); });
+  svg.addEventListener('pointerup', () => drag = null);
+  svg.style.touchAction = 'none';
+  $('f-t').addEventListener('change', draw);
+  live($('ff').querySelector('.stage'), draw);
+}
+}
+
+</script>
+</body>
+</html>

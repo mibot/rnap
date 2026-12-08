@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:13.050
+Ya vimos que una tasa de aprendizaje muy grande diverge y una muy pequeña es lenta. Pero al entrenar con mini-lotes aparece otro problema: el gradiente tiene ruido.
+
+2
+00:00:13.367 --> 00:00:27.577
+Entrenemos la misma regresión con SGD y lotes de ocho ejemplos. Con eta igual a cero coma tres, la pérdida baja rápido, pero luego se queda rebotando: el ruido no la deja asentarse.
+
+3
+00:00:27.900 --> 00:00:32.823
+Con cero coma cero tres el ruido es menor, pero tarda mucho más en bajar.
+
+4
+00:00:33.167 --> 00:00:48.817
+La solución es cambiar eta durante el entrenamiento: empezar alto y reducirla. Con un decaimiento en coseno, baja rápido al principio y al final se asienta. Logra la menor pérdida de las tres.
+
+5
+00:00:49.167 --> 00:01:01.195
+Otras opciones son reducirla por escalones o, como en los Transformers, empezar con un calentamiento, warmup, en el que eta sube durante los primeros pasos para estabilizar el inicio.

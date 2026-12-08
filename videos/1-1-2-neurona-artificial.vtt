@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.483
+Veamos qué hace una sola neurona artificial. Es la pieza básica de toda red neuronal.
+
+2
+00:00:05.533 --> 00:00:10.916
+La neurona recibe tres entradas: equis uno, equis dos y equis tres.
+
+3
+00:00:10.966 --> 00:00:18.907
+Cada entrada llega por una conexión con su propio peso. El peso indica cuánto importa esa entrada, y su signo si suma o resta.
+
+4
+00:00:18.966 --> 00:00:25.016
+Además, la neurona tiene un sesgo, be, que desplaza el resultado hacia arriba o hacia abajo.
+
+5
+00:00:25.066 --> 00:00:30.583
+Primero calcula zeta: multiplica cada entrada por su peso, suma todo y añade el sesgo.
+
+6
+00:00:30.633 --> 00:00:37.083
+En este ejemplo, zeta vale cero punto cuatro. Hasta aquí, la neurona solo hizo una operación lineal.
+
+7
+00:00:37.133 --> 00:00:44.950
+Luego pasa zeta por una función de activación. Aquí usamos la sigmoide, que convierte cualquier número en un valor entre cero y uno.
+
+8
+00:00:45.000 --> 00:00:52.250
+Buscamos zeta igual a cero punto cuatro en la curva, y leemos la salida: aproximadamente cero punto seis.
+
+9
+00:00:52.300 --> 00:01:04.183
+Eso es todo lo que hace una neurona: una suma ponderada, más un sesgo, y una activación no lineal. Una red profunda es muchas de estas neuronas organizadas en capas.

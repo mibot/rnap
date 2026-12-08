@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2.4 Atención y Arquitectura Transformer</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/nb.css">
+
+</head>
+<body>
+<nav class="top"><a href="index.html">← Cuadernos del curso</a><span class="where">Unidad 2 · Arquitecturas Profundas</span></nav>
+<main class="wrap">
+<header class="hero">
+<p class="kick">Cuaderno 2.4</p>
+<h1>Atención y Arquitectura Transformer</h1>
+<p class="lead">El mecanismo que reemplazó a las redes recurrentes: atención en seq2seq, atención por producto escalar escalado, varias cabezas y codificación posicional; y cómo se arman con ellas el Transformer, BERT, GPT y el Vision Transformer.</p>
+<p class="meta"><span>Subtemas 2.4.1, 2.4.2</span><span>Tiempo sugerido: 2 sesiones de 2 horas</span><span>Código: NumPy y Keras</span><span>9 videos cortos</span></p>
+<div class="dl"><a class="btn" href="ipynb/2-4.ipynb" download="2_4 Atención y Arquitectura Transformer.ipynb">Descargar notebook (.ipynb)</a><a class="btn ghost" id="colab" data-nbfile="ipynb/2-4.ipynb" target="_blank" rel="noopener" hidden>Abrir en Colab</a><small>Incluye el código y los ejercicios para Colab o Jupyter.</small></div>
+</header>
+</main>
+<div class="tocbar"><div class="wrap"><ul class="toc"><li><a href="#s1">2.4.1 Atención, self-attention, multi-head y codificación posicional</a></li><li><a href="#s2">2.4.2 Transformer</a></li><li><a href="#claves">Ideas clave</a></li><li><a href="#ejercicios">Ejercicios</a></li><li><a href="#refs">Referencias</a></li></ul></div></div>
+<main class="wrap">
+<section class="sec" id="s1">
+<h2><span class="n">2.4.1</span>Atención, self-attention, multi-head y codificación posicional</h2>
+<div class="read">
+<h3>La atención nace en seq2seq</h3>
+<p>El cuaderno 2.3 terminó con un problema: un seq2seq comprime toda la entrada en un único vector de contexto, y su calidad se desploma con la longitud. Bahdanau, Cho y Bengio (2015) propusieron que el decodificador, en cada paso \(t\), construya su propio contexto como un <strong>promedio ponderado de todos los estados del codificador</strong>:</p>
+$$\mathbf{c}_t = \sum_{j=1}^{n}\alpha_{t,j}\,\mathbf{h}_j, \qquad \alpha_{t,j} = \frac{\exp\big(\mathrm{score}(\mathbf{s}_{t},\mathbf{h}_j)\big)}{\sum_{k}\exp\big(\mathrm{score}(\mathbf{s}_{t},\mathbf{h}_k)\big)}.$$
+<p>Los pesos \(\alpha_{t,j}\) dicen cuánto «mira» el paso \(t\) a la posición \(j\) de la entrada. Se aprenden junto con el resto del modelo, sin supervisión adicional, y suelen ser interpretables: en traducción reproducen el alineamiento entre palabras.</p>
+</div>
+
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-atencion-en-seq2seq.jpg"><source src="videos/2-4-1-atencion-en-seq2seq.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-atencion-en-seq2seq.vtt" default></video><figcaption><span><b>Video</b> · Atención en seq2seq</span><span class="t">1:06</span></figcaption></figure></div>
+<figure class="fig" id="fa">
+<div class="fig-h"><b>Pesos de atención aprendidos</b><span>Modelo seq2seq con atención entrenado para invertir secuencias de 10 dígitos</span></div>
+<div class="fig-b">
+<div class="stage tall"><svg id="a-svg" aria-label="Mapa de calor de los pesos de atención"></svg></div>
+<div class="ctl">
+<label>Ejemplo<select id="a-ex"><option value="0">Ejemplo 1</option><option value="1">Ejemplo 2</option><option value="2">Ejemplo 3</option></select></label>
+<div class="readout full" id="a-out" aria-live="polite">Pasa el cursor o toca una fila del mapa.</div>
+</div>
+</div>
+<figcaption class="cap">Pesos reales que produjo la celda «Seq2seq con atención» del notebook en nuestra ejecución. Para escribir el dígito \(i\) de la salida, el modelo aprendió a mirar la posición \(9-i\) de la entrada: la antidiagonal. La misma arquitectura invierte secuencias de 30 dígitos sin errores, cuando el seq2seq sin atención del cuaderno 2.3 no acertaba ninguna.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Atención por producto escalar escalado</h3>
+<p>Vaswani et al. (2017) generalizaron la idea con tres papeles: cada elemento emite una <strong>consulta</strong> \(\mathbf{q}\) («qué busco»), cada elemento ofrece una <strong>clave</strong> \(\mathbf{k}\) («qué contengo») y un <strong>valor</strong> \(\mathbf{v}\) («qué entrego si me eligen»). La relevancia es el producto punto entre consulta y clave:</p>
+<div class="def">
+$$\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V.$$
+<p>En <strong>self-attention</strong> las tres matrices salen de la misma secuencia: \(Q=XW_Q\), \(K=XW_K\), \(V=XW_V\). Cada token produce una nueva representación que mezcla la información de los demás según su relevancia. Así, el vector de «banco» puede incorporar el contexto «parque» o «central»: embeddings <em>contextuales</em>.</p>
+</div>
+<p>A diferencia de una RNN, todas las posiciones se calculan en paralelo con productos de matrices y cualquier par de tokens está a un solo paso de distancia, sin importar cuán lejos estén en la secuencia. El costo es cuadrático en la longitud: \(n\) tokens producen una matriz de \(n\times n\) pesos.</p>
+</div>
+
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-self-attention.jpg"><source src="videos/2-4-1-self-attention.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-self-attention.vtt" default></video><figcaption><span><b>Video</b> · Self-attention</span><span class="t">1:10</span></figcaption></figure></div>
+<figure class="fig" id="fb">
+<div class="fig-h"><b>Self-attention sobre una oración</b><span>Embeddings de 8 dimensiones escritos a mano; las proyecciones definen qué busca cada token</span></div>
+<div class="fig-b">
+<div class="stage tall"><svg id="b-svg" aria-label="Matriz de atención de la oración"></svg></div>
+<div class="ctl">
+<label>Proyecciones \(W_Q, W_K\)<select id="b-p"><option value="id">Identidad: tokens parecidos</option><option value="det">Artículo → su sustantivo</option><option value="adj">Adjetivo → sustantivo que modifica</option><option value="verb">Verbo → sujeto</option><option value="rand">Aleatorias (sin entrenar)</option></select></label>
+<label><span class="row"><span>Factor de escala</span> <output for="b-t"></output></span><input type="range" id="b-t" min="0.1" max="3" step="0.05" value="1"></label>
+<label>Consulta<select id="b-q"></select></label>
+<div class="readout full" id="b-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap">Cada fila es una consulta y suma 1. El factor multiplica las puntuaciones antes del softmax (1 = dividir por \(\sqrt{d_k}\)): con factores altos la atención se concentra en un solo token y con factores bajos se reparte de forma uniforme. Haz clic en una fila para elegir la consulta.</figcaption>
+</figure>
+
+<div class="read">
+<h3>¿Por qué dividir por \(\sqrt{d_k}\)?</h3>
+<p>Si las componentes de \(\mathbf{q}\) y \(\mathbf{k}\) son independientes con media 0 y varianza 1, el producto \(\mathbf{q}^\top\mathbf{k}=\sum_i q_ik_i\) tiene varianza \(d_k\). Con \(d_k=512\), las puntuaciones tienen desviación de unas 22 unidades, el softmax se satura en un solo valor y sus gradientes se vuelven casi nulos. Dividir por \(\sqrt{d_k}\) devuelve la varianza a 1.</p>
+</div>
+
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-por-que-dividir-entre-raiz-de-dk.jpg"><source src="videos/2-4-1-por-que-dividir-entre-raiz-de-dk.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-por-que-dividir-entre-raiz-de-dk.vtt" default></video><figcaption><span><b>Video</b> · ¿Por qué dividir entre √d_k?</span><span class="t">1:16</span></figcaption></figure></div>
+<figure class="fig" id="fc">
+<div class="fig-h"><b>El efecto de la escala</b><span>Una consulta y 10 claves aleatorias con componentes normales estándar</span></div>
+<div class="fig-b">
+<div class="stage" style="min-height:300px"><svg id="c-svg" aria-label="Pesos del softmax con y sin escala"></svg></div>
+<div class="ctl">
+<label><span class="row"><span>Dimensión \(d_k\)</span> <output for="c-d"></output></span><input type="range" id="c-d" min="1" max="10" step="1" value="9"></label>
+<div class="btns"><button type="button" class="ghost" id="c-new">Otros vectores</button></div>
+<div class="readout full" id="c-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--mute)"></i>Sin escalar</span><span class="key"><i style="background:var(--car)"></i>Dividiendo por \(\sqrt{d_k}\)</span>La entropía mide cuán repartida está la atención: su máximo con 10 claves es \(\ln 10\approx2.30\).</figcaption>
+</figure>
+
+<div class="read">
+<h3>Multi-head attention</h3>
+<p>Una sola cabeza de atención produce un único promedio ponderado por token, y no puede atender a la vez a la relación sintáctica, a la palabra anterior y al tema de la oración. <strong>Multi-head attention</strong> ejecuta \(h\) atenciones en paralelo, cada una con sus propias proyecciones a un subespacio de dimensión \(d/h\), y concatena los resultados:</p>
+$$\begin{aligned}\mathrm{MultiHead}(X)&=\mathrm{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)\,W_O,\\ \mathrm{head}_i&=\mathrm{Attention}\big(XW_Q^{(i)},\,XW_K^{(i)},\,XW_V^{(i)}\big).\end{aligned}$$
+<p>El costo total es parecido al de una sola cabeza de dimensión completa. En modelos entrenados se observan cabezas especializadas: unas miran el token anterior, otras relacionan verbo y objeto, otras resuelven pronombres.</p>
+</div>
+
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-multi-head-attention.jpg"><source src="videos/2-4-1-multi-head-attention.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-multi-head-attention.vtt" default></video><figcaption><span><b>Video</b> · Multi-head attention</span><span class="t">1:12</span></figcaption></figure></div>
+<figure class="fig" id="fd">
+<div class="fig-h"><b>Tres cabezas, tres patrones</b><span>La misma oración con tres pares de proyecciones distintos</span></div>
+<div class="fig-b wide">
+<div class="stage" id="d-stage" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-height:0">
+<div style="position:relative;aspect-ratio:1/1.08"><svg id="d-0" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Cabeza 1"></svg></div>
+<div style="position:relative;aspect-ratio:1/1.08;border-left:1px solid var(--rule)"><svg id="d-1" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Cabeza 2"></svg></div>
+<div style="position:relative;aspect-ratio:1/1.08;border-left:1px solid var(--rule)"><svg id="d-2" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Cabeza 3"></svg></div>
+</div>
+</div>
+<figcaption class="cap">Cabeza 1: cada token mira al anterior (usa solo la posición). Cabeza 2: artículos y adjetivos miran a su sustantivo (usa la categoría gramatical). Cabeza 3: atención casi uniforme, un promedio de toda la oración. Matrices construidas a mano para ilustrar; en un modelo real se aprenden.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Codificación posicional</h3>
+<p>La self-attention es <em>equivariante a permutaciones</em>: si se reordenan los tokens, las salidas se reordenan igual. Sin más información, «el perro mordió al hombre» y «el hombre mordió al perro» serían indistinguibles. Por eso se suma a cada embedding un vector que codifica su posición. El Transformer original usa senos y cosenos de frecuencias geométricas:</p>
+$$PE_{(p,\,2i)}=\sin\!\left(\frac{p}{10000^{2i/d}}\right),\qquad PE_{(p,\,2i+1)}=\cos\!\left(\frac{p}{10000^{2i/d}}\right).$$
+<p>Las primeras dimensiones oscilan rápido y las últimas muy despacio, como las agujas de un reloj; para cada desplazamiento \(k\), \(PE_{p+k}\) es una rotación fija de \(PE_p\), lo que facilita atender por posición relativa. BERT, GPT-2 y ViT usan en cambio posiciones <em>aprendidas</em> (una tabla de embeddings), y muchos LLM actuales usan RoPE, que rota consultas y claves según su posición.</p>
+</div>
+
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-codificacion-posicional.jpg"><source src="videos/2-4-1-codificacion-posicional.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-codificacion-posicional.vtt" default></video><figcaption><span><b>Video</b> · Codificación posicional</span><span class="t">1:21</span></figcaption></figure></div>
+<figure class="fig" id="fe">
+<div class="fig-h"><b>Codificación posicional sinusoidal</b><span>64 posiciones</span></div>
+<div class="fig-b">
+<div class="stage" id="e-stage" style="display:grid;grid-template-rows:minmax(0,1.3fr) minmax(0,1fr);min-height:440px">
+<div style="position:relative"><canvas id="e-heat" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Mapa de calor de la codificación posicional"></canvas></div>
+<div style="position:relative;border-top:1px solid var(--rule)"><svg id="e-sim" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Similitud entre posiciones"></svg></div>
+</div>
+<div class="ctl">
+<label><span class="row"><span>Dimensión \(d\)</span> <output for="e-d"></output></span><input type="range" id="e-d" min="8" max="256" step="8" value="64"></label>
+<label><span class="row"><span>Posición de referencia</span> <output for="e-p"></output></span><input type="range" id="e-p" min="0" max="63" step="1" value="20"></label>
+<div class="readout full" id="e-out"></div>
+</div>
+</div>
+<figcaption class="cap">Arriba: cada columna es una posición y cada fila una dimensión (carmín positivo, prusia negativo). Abajo: producto punto \(PE_p\cdot PE_{p_0}\) con la posición de referencia; es máximo en \(p_0\) y decae al alejarse.</figcaption>
+</figure>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy"><code class="language-python">import numpy as np
+
+def softmax(z, eje=-1):
+    z = z - z.max(axis=eje, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(axis=eje, keepdims=True)
+
+def atencion(Q, K, V, mascara=None):
+    &quot;&quot;&quot;Atención por producto escalar escalado: softmax(Q Kᵀ / √d) V.&quot;&quot;&quot;
+    d = Q.shape[-1]
+    S = Q @ K.T / np.sqrt(d)                      # puntuaciones (n_consultas × n_claves)
+    if mascara is not None:
+        S = np.where(mascara, S, -1e9)            # posiciones prohibidas -&gt; peso 0 tras el softmax
+    A = softmax(S)                                # cada fila suma 1
+    return A @ V, A
+
+rng = np.random.default_rng(0)
+tokens = [&quot;el&quot;, &quot;gato&quot;, &quot;negro&quot;, &quot;duerme&quot;]
+X = rng.normal(size=(4, 8))                       # embeddings de 4 tokens, d_modelo = 8
+WQ, WK, WV = (rng.normal(size=(8, 8)) / np.sqrt(8) for _ in range(3))
+salida, A = atencion(X @ WQ, X @ WK, X @ WV)       # self-attention: Q, K y V salen de la misma secuencia
+print(&quot;pesos de atención:\n&quot;, A.round(2))
+causal = np.tril(np.ones((4, 4), dtype=bool))     # GPT: cada token ve solo los anteriores
+_, A_causal = atencion(X @ WQ, X @ WK, X @ WV, causal)
+print(&quot;con máscara causal:\n&quot;, A_causal.round(2))</code></pre><pre data-tab="¿Por qué √d?"><code class="language-python">for d in [4, 64, 512]:
+    q = rng.normal(size=d); K = rng.normal(size=(10, d))
+    s = K @ q                                      # la varianza de qᵀk crece como d
+    for nombre, escala in [(&quot;sin escalar&quot;, 1.0), (&quot;÷ √d&quot;, np.sqrt(d))]:
+        p = softmax(s / escala)
+        entropia = -(p * np.log(p + 1e-12)).sum()
+        print(f&quot;d = {d:3d}  {nombre:11s}  peso máximo {p.max():.3f}   entropía {entropia:.2f} (máx. {np.log(10):.2f})&quot;)</code></pre><pre data-tab="Multi-head"><code class="language-python">def multi_head(X, h, WQ, WK, WV, WO):
+    n, d = X.shape; dk = d // h
+    Q, K, V = X @ WQ, X @ WK, X @ WV
+    cabezas = []
+    for i in range(h):                             # cada cabeza trabaja en su propio subespacio de tamaño d/h
+        sl = slice(i * dk, (i + 1) * dk)
+        o, _ = atencion(Q[:, sl], K[:, sl], V[:, sl])
+        cabezas.append(o)
+    return np.concatenate(cabezas, axis=-1) @ WO   # concatenar y proyectar
+
+WO = rng.normal(size=(8, 8)) / np.sqrt(8)
+print(&quot;salida multi-head:&quot;, multi_head(X, 2, WQ, WK, WV, WO).shape)
+
+import keras
+mha = keras.layers.MultiHeadAttention(num_heads=2, key_dim=4)
+y = mha(X[None].astype(&quot;float32&quot;), X[None].astype(&quot;float32&quot;))
+print(&quot;Keras MultiHeadAttention:&quot;, y.shape, &quot; parámetros:&quot;, mha.count_params())   # 4 matrices de 8×8 + sesgos</code></pre><pre data-tab="Codificación posicional"><code class="language-python">import matplotlib.pyplot as plt
+
+def codificacion_posicional(n_pos, d):
+    pos = np.arange(n_pos)[:, None]
+    i = np.arange(d // 2)[None, :]
+    angulos = pos / 10000 ** (2 * i / d)
+    PE = np.zeros((n_pos, d))
+    PE[:, 0::2] = np.sin(angulos)                  # dimensiones pares: seno
+    PE[:, 1::2] = np.cos(angulos)                  # impares: coseno, con la misma frecuencia
+    return PE
+
+PE = codificacion_posicional(64, 128)
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.6))
+ax[0].imshow(PE.T, cmap=&quot;RdBu_r&quot;, aspect=&quot;auto&quot;); ax[0].set_xlabel(&quot;posición&quot;); ax[0].set_ylabel(&quot;dimensión&quot;)
+ax[1].plot(PE @ PE[20]); ax[1].axvline(20, ls=&quot;--&quot;, c=&quot;gray&quot;); ax[1].set_xlabel(&quot;posición&quot;); ax[1].set_title(&quot;similitud con la posición 20&quot;)
+plt.tight_layout(); plt.show()</code></pre></div>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="Seq2seq con atención"><code class="language-python">import numpy as np
+import keras
+from keras import layers
+
+class Posiciones(layers.Layer):
+    &quot;&quot;&quot;Un vector aprendido por cada posición de salida: serán las consultas del decodificador.&quot;&quot;&quot;
+    def __init__(self, T, d, **kw):
+        super().__init__(**kw); self.T, self.d = T, d
+        self.emb = layers.Embedding(T, d)
+    def call(self, x):
+        p = self.emb(keras.ops.arange(self.T))
+        return keras.ops.broadcast_to(p[None], (keras.ops.shape(x)[0], self.T, self.d))
+
+def datos_invertir(n, T, semilla):
+    r = np.random.default_rng(semilla); X = r.integers(0, 10, (n, T)); return X, X[:, ::-1]
+
+def seq2seq_con_atencion(T, h=64):
+    entrada = keras.Input(shape=(T,))
+    x = layers.Embedding(10, 16)(entrada)
+    estados = layers.Bidirectional(layers.LSTM(h // 2, return_sequences=True))(x)   # un vector POR POSICIÓN
+    consultas = Posiciones(T, h)(entrada)
+    contexto, pesos = layers.Attention()([consultas, estados], return_attention_scores=True)
+    y = layers.Concatenate()([consultas, contexto])
+    y = layers.Dense(64, activation=&quot;relu&quot;)(y)
+    salida = layers.Dense(10, activation=&quot;softmax&quot;)(y)
+    return keras.Model(entrada, salida), keras.Model(entrada, pesos)
+
+for T in [10, 20, 30]:                             # compárese con el cuaderno 2.3: sin atención caía a 0 %
+    keras.utils.set_random_seed(0)
+    X, Y = datos_invertir(20000, T, 0); Xv, Yv = datos_invertir(2000, T, 1)
+    m, m_pesos = seq2seq_con_atencion(T)
+    m.compile(optimizer=keras.optimizers.Adam(3e-3), loss=&quot;sparse_categorical_crossentropy&quot;)
+    m.fit(X, Y, epochs=8, batch_size=128, verbose=0)
+    pred = m.predict(Xv, verbose=0).argmax(-1)
+    print(f&quot;longitud {T:2d}: dígitos correctos {np.mean(pred == Yv):.3f}   secuencias perfectas {np.mean((pred == Yv).all(1)):.3f}&quot;)</code></pre><pre data-tab="Ver los pesos"><code class="language-python">import matplotlib.pyplot as plt
+
+A = m_pesos.predict(Xv[:1], verbose=0)[0]          # (salida × entrada) del último modelo entrenado
+plt.figure(figsize=(5.5, 5)); plt.imshow(A, cmap=&quot;Reds&quot;)
+plt.xlabel(&quot;posición de entrada&quot;); plt.ylabel(&quot;paso de salida&quot;); plt.title(&quot;Para invertir, el paso i mira la posición T−1−i&quot;)
+plt.colorbar(); plt.show()</code></pre></div>
+</section>
+
+<section class="sec" id="s2">
+<h2><span class="n">2.4.2</span>El Transformer y sus variantes</h2>
+<div class="read">
+<p>«Attention Is All You Need» (Vaswani et al., 2017) eliminó por completo la recurrencia. El <strong>Transformer</strong> apila bloques idénticos, cada uno con dos subcapas:</p>
+<ol>
+<li><strong>Multi-head self-attention</strong>, que mezcla información entre posiciones.</li>
+<li>Una <strong>red feed-forward</strong> de dos capas (normalmente con 4 veces más neuronas en el medio), aplicada a cada posición por separado.</li>
+</ol>
+<p>Cada subcapa va envuelta en una <strong>conexión residual</strong> y una <strong>Layer Normalization</strong>: \(\mathbf{x}\leftarrow\mathbf{x}+\mathrm{Subcapa}(\mathrm{LN}(\mathbf{x}))\) en la variante <em>pre-LN</em>, la más estable y la que usan casi todos los modelos actuales. La arquitectura original es <strong>codificador–decodificador</strong>: el codificador procesa la entrada con atención completa; el decodificador genera la salida con una atención <em>causal</em> (cada posición solo ve las anteriores) y una <strong>atención cruzada</strong>, cuyas consultas vienen del decodificador y cuyas claves y valores vienen del codificador; es exactamente la atención de seq2seq.</p>
+<p>De esa arquitectura se derivan tres familias:</p>
+<ul>
+<li><strong>Solo codificador (BERT</strong>, Devlin et al., 2019): atención bidireccional; se preentrena enmascarando el 15 % de los tokens y prediciéndolos. Produce representaciones contextuales para clasificar, extraer entidades o buscar.</li>
+<li><strong>Solo decodificador (GPT</strong>, Radford et al., 2018–2019): atención causal; se preentrena prediciendo el siguiente token. Es la base de los LLM (cuaderno 3.1).</li>
+<li><strong>Codificador–decodificador</strong> (T5, BART): traducción y resumen.</li>
+<li><strong>Vision Transformer (ViT</strong>, Dosovitskiy et al., 2021): corta la imagen en parches de 16×16, proyecta cada uno a un vector y los trata como tokens de una oración. Con suficientes datos de preentrenamiento compite con las mejores CNN.</li>
+</ul>
+</div>
+
+<div class="vids"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-2-el-bloque-transformer.jpg"><source src="videos/2-4-2-el-bloque-transformer.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-2-el-bloque-transformer.vtt" default></video><figcaption><span><b>Video</b> · El bloque Transformer</span><span class="t">1:23</span></figcaption></figure><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-1-mascara-causal.jpg"><source src="videos/2-4-1-mascara-causal.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-1-mascara-causal.vtt" default></video><figcaption><span><b>Video</b> · Máscara causal</span><span class="t">1:07</span></figcaption></figure><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-2-bert-vs-gpt.jpg"><source src="videos/2-4-2-bert-vs-gpt.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-2-bert-vs-gpt.vtt" default></video><figcaption><span><b>Video</b> · BERT vs GPT</span><span class="t">1:08</span></figcaption></figure></div>
+<figure class="fig" id="ff">
+<div class="fig-h"><b>Arquitecturas y máscaras de atención</b><span>Elige una variante para ver sus bloques y qué puede mirar cada token</span></div>
+<div class="fig-b">
+<div class="stage tall" id="f-stage" style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);min-height:460px">
+<div style="position:relative"><svg id="f-arch" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Diagrama de bloques"></svg></div>
+<div style="position:relative;border-left:1px solid var(--rule)"><svg id="f-mask" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Máscara de atención"></svg></div>
+</div>
+<div class="ctl">
+<label>Variante<select id="f-v"><option value="ed">Codificador–decodificador (original)</option><option value="bert">Solo codificador (BERT)</option><option value="gpt" selected>Solo decodificador (GPT)</option><option value="vit">Vision Transformer (ViT)</option></select></label>
+<div class="readout full" id="f-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap">En la máscara, la fila es el token que consulta y la columna el que puede mirar; las celdas llenas están permitidas. «N×» indica que el bloque se repite (12 veces en BERT-base y GPT-2 small).</figcaption>
+</figure>
+
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-4-2-vision-transformer-vit.jpg"><source src="videos/2-4-2-vision-transformer-vit.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-4-2-vision-transformer-vit.vtt" default></video><figcaption><span><b>Video</b> · Vision Transformer (ViT)</span><span class="t">1:13</span></figcaption></figure></div>
+<figure class="fig" id="fg">
+<div class="fig-h"><b>Una imagen como secuencia de parches</b><span>Cómo ViT convierte una imagen en tokens</span></div>
+<div class="fig-b">
+<div class="stage" id="g-stage" style="display:grid;grid-template-rows:auto auto;min-height:0">
+<div style="position:relative;aspect-ratio:2/1"><canvas id="g-img" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Imagen dividida en parches"></canvas></div>
+<div style="position:relative;height:84px;border-top:1px solid var(--rule)"><canvas id="g-seq" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Secuencia de parches"></canvas></div>
+</div>
+<div class="ctl">
+<label>Tamaño del parche<select id="g-p"><option>8</option><option>12</option><option selected>16</option><option>24</option><option>32</option></select></label>
+<div class="readout full" id="g-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap">Imagen de 96×96 píxeles generada en el navegador. Abajo, los parches en el orden en que entran al Transformer (de izquierda a derecha y de arriba abajo), precedidos por el token especial [CLS]. Parches más pequeños dan más detalle pero una secuencia más larga, y la atención crece con el cuadrado de su longitud.</figcaption>
+</figure>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="Bloque Transformer"><code class="language-python">import keras
+from keras import layers
+
+def bloque_transformer(x, d, cabezas, d_ff, dropout=0.1, causal=False):
+    &quot;&quot;&quot;Pre-LN: normalizar, atender, sumar; normalizar, red feed-forward, sumar.&quot;&quot;&quot;
+    y = layers.LayerNormalization(epsilon=1e-6)(x)
+    y = layers.MultiHeadAttention(cabezas, d // cabezas, dropout=dropout)(y, y, use_causal_mask=causal)
+    x = layers.Add()([x, layers.Dropout(dropout)(y)])            # conexión residual
+    y = layers.LayerNormalization(epsilon=1e-6)(x)
+    y = layers.Dense(d_ff, activation=&quot;gelu&quot;)(y)
+    y = layers.Dense(d)(y)
+    return layers.Add()([x, layers.Dropout(dropout)(y)])
+
+class TokenYPosicion(layers.Layer):
+    def __init__(self, n_pos, vocab, d, **kw):
+        super().__init__(**kw)
+        self.tok, self.pos = layers.Embedding(vocab, d), layers.Embedding(n_pos, d)
+    def call(self, x):
+        return self.tok(x) + self.pos(keras.ops.arange(keras.ops.shape(x)[-1]))
+
+# Clasificador tipo BERT (solo codificador) sobre IMDB
+V_imdb, L = 10000, 200
+(x_tr, y_tr), (x_te, y_te) = keras.datasets.imdb.load_data(num_words=V_imdb)
+x_tr = keras.utils.pad_sequences(x_tr, maxlen=L); x_te = keras.utils.pad_sequences(x_te, maxlen=L)
+keras.utils.set_random_seed(0)
+entrada = keras.Input(shape=(L,))
+x = TokenYPosicion(L, V_imdb, 64)(entrada)
+for _ in range(2):
+    x = bloque_transformer(x, 64, 4, 128)
+x = layers.GlobalAveragePooling1D()(x)
+salida = layers.Dense(1, activation=&quot;sigmoid&quot;)(x)
+clasificador = keras.Model(entrada, salida)
+clasificador.compile(optimizer=keras.optimizers.Adam(3e-4), loss=&quot;binary_crossentropy&quot;, metrics=[&quot;accuracy&quot;])
+print(f&quot;parámetros: {clasificador.count_params():,}&quot;)
+clasificador.fit(x_tr, y_tr, validation_split=0.2, epochs=2, batch_size=64, verbose=2)</code></pre><pre data-tab="Mini-GPT de caracteres"><code class="language-python">texto = (
+    &quot;la red lee una frase y cada palabra mira a las palabras anteriores para decidir qué vendrá después. &quot;
+    &quot;con cada ejemplo la red ajusta sus pesos un poco y, poco a poco, aprende qué letras suelen ir juntas. &quot;
+    &quot;primero aprende las sílabas, después las palabras cortas y al final frases enteras con sentido. &quot;
+    &quot;la atención le permite mirar lejos en el texto sin olvidar lo que leyó al principio de la frase. &quot;
+    &quot;por eso los modelos de lenguaje escriben con fluidez aunque nadie les enseñó las reglas de la gramática. &quot;
+    &quot;una red pequeña como esta solo memoriza algunas frases, pero la idea es la misma que en un modelo grande. &quot;
+) * 3
+chars = sorted(set(texto)); c2i = {c: i for i, c in enumerate(chars)}
+ids = np.array([c2i[c] for c in texto])
+CTX = 48
+Xg = np.stack([ids[i:i + CTX] for i in range(len(ids) - CTX - 1)])
+Yg = np.stack([ids[i + 1:i + CTX + 1] for i in range(len(ids) - CTX - 1)])     # la misma secuencia desplazada una letra
+
+keras.utils.set_random_seed(0)
+entrada = keras.Input(shape=(CTX,))
+x = TokenYPosicion(CTX, len(chars), 64)(entrada)
+for _ in range(2):
+    x = bloque_transformer(x, 64, 4, 128, dropout=0.0, causal=True)   # máscara causal: solo ve el pasado
+x = layers.LayerNormalization(epsilon=1e-6)(x)
+logits = layers.Dense(len(chars))(x)
+gpt = keras.Model(entrada, logits)
+gpt.compile(optimizer=keras.optimizers.Adam(3e-3), loss=keras.losses.SparseCategoricalCrossentropy(from_logits=True))
+gpt.fit(Xg, Yg, epochs=15, batch_size=64, verbose=0)
+
+def generar(inicio, n=160, temperatura=0.7, semilla=0):
+    r = np.random.default_rng(semilla); s = [c2i[c] for c in inicio]
+    for _ in range(n):
+        ventana = np.array(([0] * CTX + s)[-CTX:])[None]
+        z = gpt.predict(ventana, verbose=0)[0, -1] / temperatura
+        p = np.exp(z - z.max()); p /= p.sum()
+        s.append(r.choice(len(chars), p=p))               # muestrear la siguiente letra
+    return &quot;&quot;.join(chars[i] for i in s)
+print(generar(&quot;la red &quot;))</code></pre><pre data-tab="Vision Transformer"><code class="language-python">(xm_tr, ym_tr), (xm_te, ym_te) = keras.datasets.mnist.load_data()
+xm_tr = xm_tr[:10000, ..., None].astype(&quot;float32&quot;) / 255.0; ym_tr = ym_tr[:10000]
+xm_te = xm_te[:2000, ..., None].astype(&quot;float32&quot;) / 255.0; ym_te = ym_te[:2000]
+
+P = 7                                                    # parches de 7×7 -&gt; (28/7)² = 16 tokens
+class Parches(layers.Layer):
+    def call(self, imgs):
+        p = keras.ops.image.extract_patches(imgs, size=P)          # (lote, 4, 4, 49)
+        return keras.ops.reshape(p, (keras.ops.shape(imgs)[0], -1, P * P))
+
+keras.utils.set_random_seed(0)
+entrada = keras.Input(shape=(28, 28, 1))
+x = Parches()(entrada)                                   # la imagen como secuencia de 16 parches
+class SumarPosicion(layers.Layer):
+    def __init__(self, n, d, **kw):
+        super().__init__(**kw); self.n = n; self.emb = layers.Embedding(n, d)
+    def call(self, x):
+        return x + self.emb(keras.ops.arange(self.n))
+
+x = layers.Dense(64)(x)                                  # proyección lineal de cada parche
+x = SumarPosicion(16, 64)(x)                             # posición aprendida de cada parche
+for _ in range(2):
+    x = bloque_transformer(x, 64, 4, 128)
+x = layers.GlobalAveragePooling1D()(layers.LayerNormalization(epsilon=1e-6)(x))
+salida = layers.Dense(10, activation=&quot;softmax&quot;)(x)
+vit = keras.Model(entrada, salida)
+vit.compile(optimizer=keras.optimizers.Adam(1e-3), loss=&quot;sparse_categorical_crossentropy&quot;, metrics=[&quot;accuracy&quot;])
+print(f&quot;ViT: {vit.count_params():,} parámetros&quot;)
+vit.fit(xm_tr, ym_tr, validation_data=(xm_te, ym_te), epochs=3, batch_size=128, verbose=2)</code></pre></div>
+</section>
+
+<section class="sec" id="claves">
+<h2>Ideas clave</h2>
+<div class="take read"><ul>
+<li>La atención reemplaza el vector de contexto fijo por un promedio ponderado de todos los estados, con pesos que se aprenden.</li>
+<li>\(\mathrm{softmax}(QK^\top/\sqrt{d_k})V\): consultas, claves y valores; la división por \(\sqrt{d_k}\) evita que el softmax se sature.</li>
+<li>Self-attention conecta cualquier par de posiciones en un paso y se calcula en paralelo, con costo cuadrático en la longitud.</li>
+<li>Multi-head permite atender a varias relaciones a la vez; la codificación posicional aporta el orden.</li>
+<li>Un bloque Transformer es atención + feed-forward, cada uno con conexión residual y LayerNorm.</li>
+<li>BERT (codificador, bidireccional), GPT (decodificador, causal), T5 (ambos) y ViT (parches como tokens) comparten el mismo bloque.</li>
+</ul></div>
+</section>
+
+<section class="sec" id="ejercicios">
+<h2>Ejercicios</h2>
+<ol class="ex read">
+<li>Demuestra que si \(q_i,k_i\sim\mathcal{N}(0,1)\) independientes, \(\mathrm{Var}(\mathbf{q}^\top\mathbf{k})=d_k\). Verifícalo con 10 000 muestras en NumPy.<span class="lvl">Básico</span></li>
+<li>Comprueba numéricamente que la self-attention sin codificación posicional es equivariante a permutaciones: permuta las filas de <code>X</code> y compara las salidas.<span class="lvl">Básico</span></li>
+<li>Cuenta los parámetros de un bloque Transformer con \(d=512\), 8 cabezas y \(d_{ff}=2048\) (sin contar LayerNorm) y compáralo con lo que reporta Keras.<span class="lvl">Intermedio</span></li>
+<li>En el seq2seq con atención, cambia la tarea a «ordenar los dígitos de menor a mayor». Grafica los pesos de atención: ¿qué patrón aparece?<span class="lvl">Intermedio</span></li>
+<li>Entrena el mini-GPT con otro texto tuyo (al menos 3000 caracteres) y genera con temperaturas 0.3, 0.7 y 1.2. Describe la diferencia.<span class="lvl">Intermedio</span></li>
+<li>Reemplaza el promedio global del ViT por un token [CLS] aprendido y compara la exactitud en MNIST con parches de 4, 7 y 14.<span class="lvl">Avanzado</span></li>
+</ol>
+</section>
+
+<section class="sec" id="refs">
+<h2>Referencias</h2>
+<ul class="refs read">
+<li>Bahdanau, D., Cho, K. y Bengio, Y. (2015). Neural machine translation by jointly learning to align and translate. <em>ICLR</em>.</li>
+<li>Vaswani, A. et al. (2017). Attention is all you need. <em>NeurIPS</em>.</li>
+<li>Devlin, J., Chang, M.-W., Lee, K. y Toutanova, K. (2019). BERT: Pre-training of deep bidirectional transformers for language understanding. <em>NAACL</em>.</li>
+<li>Radford, A. et al. (2019). Language models are unsupervised multitask learners. OpenAI.</li>
+<li>Dosovitskiy, A. et al. (2021). An image is worth 16x16 words: Transformers for image recognition at scale. <em>ICLR</em>.</li>
+<li>Géron, A. (2022). <em>Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow</em> (3.ª ed.). Capítulo 16.</li>
+<li>Zhang, A. et al. (2023). <em>Dive into Deep Learning</em>, capítulo 11. <a href="https://d2l.ai">d2l.ai</a></li>
+</ul>
+</section>
+<footer class="foot"><a href="2-3.html">← 2.3 Embeddings y Redes Recurrentes</a><a href="index.html">Todos los cuadernos →</a></footer></main>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="vendor/highlight.min.js"></script>
+<script src="assets/nb.js"></script>
+<script>
+{
+const { ctx, live, range, col, rgb, plot, fx, rng, randn } = NB;
+const $ = id => document.getElementById(id);
+const heatColor = (v, mx = 1, base = '--car') => { const b = rgb('--bg'), c = rgb(base), a = Math.min(1, Math.max(0, v / mx)); return `rgb(${b.map((q, k) => Math.round(q + (c[k] - q) * a)).join(',')})`; };
+const softmax = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b); return e.map(v => v / s); };
+
+/* Mapa de calor genérico en SVG: filas = consultas, columnas = claves */
+function heatmap(svg, M, rowsLab, colsLab, o = {}) {
+  const W = svg.clientWidth, H = svg.clientHeight, n = M.length, m = M[0].length;
+  const L = o.L ?? 74, T = o.T ?? 70, cs = Math.max(8, Math.min((W - L - 12) / m, (H - T - 12) / n));
+  const ink = col('--ink'), mute = col('--mute'), bg = col('--bg');
+  let s = o.title ? `<text x="${L}" y="18" font-size="13" font-weight="700" fill="${ink}">${o.title}</text>` : '';
+  colsLab.forEach((c, j) => s += `<text transform="translate(${L + j * cs + cs / 2 + 4},${T - 6}) rotate(-50)" font-size="${o.fs || 12}" fill="${ink}">${c}</text>`);
+  M.forEach((row, i) => {
+    s += `<text x="${L - 6}" y="${T + i * cs + cs / 2 + 4}" text-anchor="end" font-size="${o.fs || 12}" fill="${i === o.sel ? col('--car') : ink}" font-weight="${i === o.sel ? 700 : 400}">${rowsLab[i]}</text>`;
+    row.forEach((v, j) => {
+      s += `<rect data-r="${i}" x="${L + j * cs + 0.5}" y="${T + i * cs + 0.5}" width="${cs - 1}" height="${cs - 1}" fill="${heatColor(v, o.max || 1)}" style="cursor:pointer"/>`;
+      if (o.nums && cs >= 30) s += `<text x="${L + j * cs + cs / 2}" y="${T + i * cs + cs / 2 + 4}" text-anchor="middle" font-size="11" fill="${v > 0.55 ? bg : mute}" pointer-events="none">${v.toFixed(2).replace(/^0/, '')}</text>`;
+    });
+  });
+  if (o.sel != null) s += `<rect x="${L}" y="${T + o.sel * cs}" width="${m * cs}" height="${cs}" fill="none" stroke="${ink}" stroke-width="2.5"/>`;
+  svg.innerHTML = s;
+  return { L, T, cs };
+}
+
+/* ---------- A. Pesos aprendidos (seq2seq con atención) ---------- */
+{
+  const D = {"A":[[[0.0,0.0,0.0,0.0,0.0,0.0,0.0020000000949949026,0.004999999888241291,0.13500000536441803,0.8579999804496765],[0.0,0.0,0.0,0.0,0.0,0.0,0.003000000026077032,0.18299999833106995,0.6539999842643738,0.16099999845027924],[0.0,0.0,0.0,0.0,0.0,0.0010000000474974513,0.09799999743700027,0.7799999713897705,0.11299999803304672,0.00800000037997961],[0.0,0.0,0.0,0.0,0.004999999888241291,0.07400000095367432,0.734000027179718,0.18000000715255737,0.006000000052154064,0.0],[0.0,0.0,0.0,0.004999999888241291,0.10999999940395355,0.7480000257492065,0.12999999523162842,0.007000000216066837,0.0,0.0],[0.0,0.0,0.003000000026077032,0.12600000202655792,0.7099999785423279,0.15600000321865082,0.004000000189989805,0.0,0.0,0.0],[0.0,0.003000000026077032,0.11599999666213989,0.6980000138282776,0.17499999701976776,0.00800000037997961,0.0,0.0,0.0,0.0],[0.007000000216066837,0.1379999965429306,0.6370000243186951,0.2070000022649765,0.010999999940395355,0.0010000000474974513,0.0,0.0,0.0,0.0],[0.14800000190734863,0.6980000138282776,0.15000000596046448,0.004999999888241291,0.0,0.0,0.0,0.0,0.0,0.0],[0.8889999985694885,0.09300000220537186,0.014999999664723873,0.003000000026077032,0.0,0.0,0.0,0.0,0.0,0.0]],[[0.0,0.0,0.0,0.0,0.0,0.0,0.0010000000474974513,0.017000000923871994,0.09399999678134918,0.8870000243186951],[0.0,0.0,0.0,0.0,0.0,0.0,0.0020000000949949026,0.1720000058412552,0.7120000123977661,0.11299999803304672],[0.0,0.0,0.0,0.0,0.0,0.0010000000474974513,0.11299999803304672,0.7360000014305115,0.14300000667572021,0.007000000216066837],[0.0,0.0,0.0,0.0,0.004999999888241291,0.08100000023841858,0.7839999794960022,0.12300000339746475,0.006000000052154064,0.0010000000474974513],[0.0,0.0,0.0,0.004000000189989805,0.0989999994635582,0.7379999756813049,0.1550000011920929,0.004000000189989805,0.0,0.0],[0.0,0.0,0.003000000026077032,0.1080000028014183,0.6949999928474426,0.18700000643730164,0.006000000052154064,0.0,0.0,0.0],[0.0,0.004000000189989805,0.09600000083446503,0.6650000214576721,0.22200000286102295,0.013000000268220901,0.0010000000474974513,0.0,0.0,0.0],[0.004999999888241291,0.13300000131130219,0.6430000066757202,0.2029999941587448,0.01600000075995922,0.0010000000474974513,0.0,0.0,0.0,0.0],[0.1289999932050705,0.6970000267028809,0.16699999570846558,0.006000000052154064,0.0,0.0,0.0,0.0,0.0,0.0],[0.8050000071525574,0.17100000381469727,0.020999999716877937,0.0020000000949949026,0.0,0.0,0.0,0.0,0.0,0.0]],[[0.0,0.0,0.0,0.0,0.0,0.0,0.0010000000474974513,0.012000000104308128,0.12099999934434891,0.8640000224113464],[0.0,0.0,0.0,0.0,0.0,0.0,0.0020000000949949026,0.10999999940395355,0.7459999918937683,0.14100000262260437],[0.0,0.0,0.0,0.0,0.0,0.003000000026077032,0.11500000208616257,0.7459999918937683,0.12700000405311584,0.008999999612569809],[0.0,0.0,0.0,0.0,0.003000000026077032,0.0989999994635582,0.753000020980835,0.14000000059604645,0.004000000189989805,0.0],[0.0,0.0,0.0,0.004000000189989805,0.10100000351667404,0.6539999842643738,0.23600000143051147,0.004000000189989805,0.0,0.0],[0.0,0.0,0.006000000052154064,0.1289999932050705,0.6859999895095825,0.16699999570846558,0.010999999940395355,0.0,0.0,0.0],[0.0,0.004999999888241291,0.15600000321865082,0.7020000219345093,0.13099999725818634,0.006000000052154064,0.0,0.0,0.0,0.0],[0.004999999888241291,0.1379999965429306,0.6869999766349792,0.16200000047683716,0.00800000037997961,0.0,0.0,0.0,0.0,0.0],[0.1340000033378601,0.7099999785423279,0.15199999511241913,0.004000000189989805,0.0,0.0,0.0,0.0,0.0,0.0],[0.824999988079071,0.1599999964237213,0.013000000268220901,0.0010000000474974513,0.0,0.0,0.0,0.0,0.0,0.0]]],"X":[[4,5,7,9,0,1,8,9,2,3],[8,4,2,8,2,4,6,5,0,0],[8,7,8,5,8,3,4,7,1,3]]}, svg = $('a-svg');
+  let sel = null;
+  function draw() {
+    const k = +$('a-ex').value, A = D.A[k], x = D.X[k], y = x.slice().reverse();
+    heatmap(svg, A, y.map((d, i) => `salida ${i}: ${d}`), x.map((d, j) => `${j}: ${d}`), { sel, nums: true, L: 84, T: 64 });
+    if (sel != null) { const row = A[sel], j = row.indexOf(Math.max(...row)); $('a-out').innerHTML = `Para escribir la salida ${sel} (dígito <b>${y[sel]}</b>), el modelo pone <b>${(row[j] * 100).toFixed(0)}&nbsp;%</b> de su atención en la posición <b>${j}</b> de la entrada, que contiene el dígito ${x[j]}.`; }
+  }
+  svg.addEventListener('pointermove', e => { const r = e.target.dataset && e.target.dataset.r; if (r != null && +r !== sel) { sel = +r; draw(); } });
+  svg.addEventListener('click', e => { const r = e.target.dataset && e.target.dataset.r; if (r != null) { sel = +r; draw(); } });
+  $('a-ex').addEventListener('change', draw);
+  sel = 0; live($('fa').querySelector('.stage'), draw);
+}
+
+/* ---------- oración y embeddings escritos a mano ---------- */
+const TOK = ['el', 'gato', 'negro', 'duerme', 'sobre', 'la', 'alfombra', 'roja'];
+// dimensiones: 0 artículo, 1 sustantivo, 2 adjetivo, 3 verbo, 4 preposición, 5 masculino, 6 femenino, 7 animado
+const EMB = [[1, 0, 0, 0, 0, 1, 0, 0], [0, 1, 0, 0, 0, 1, 0, 1], [0, 0, 1, 0, 0, 1, 0, 0], [0, 0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0, 1, 0], [0, 1, 0, 0, 0, 0, 1, 0], [0, 0, 1, 0, 0, 0, 1, 0]];
+const zeros = () => Array.from({ length: 8 }, () => new Array(8).fill(0));
+function presetQ(name) {
+  const Wq = zeros();
+  if (name === 'id') { for (let i = 0; i < 8; i++) Wq[i][i] = 2.2; return Wq; }
+  if (name === 'det' || name === 'adj' || name === 'both') { if (name !== 'adj') Wq[0][1] = 5; if (name !== 'det') Wq[2][1] = 5; Wq[5][5] = 3; Wq[6][6] = 3; return Wq; }
+  if (name === 'verb') { Wq[3][7] = 5; Wq[3][1] = 2.5; Wq[5][5] = 1; Wq[6][6] = 1; return Wq; }
+  const r = rng(7); return Wq.map(row => row.map(() => randn(r) * 1.2));
+}
+const presetK = name => { if (name === 'rand') { const r = rng(11); return zeros().map(row => row.map(() => randn(r) * 1.2)); } const K = zeros(); for (let i = 0; i < 8; i++) K[i][i] = 1; return K; };
+const mm = (X, W) => X.map(x => W[0].map((_, j) => x.reduce((s, v, i) => s + v * W[i][j], 0)));
+function attn(Q, K, factor) { const d = Q[0].length; return Q.map(q => softmax(K.map(k => q.reduce((s, v, i) => s + v * k[i], 0) / Math.sqrt(d) * factor))); }
+
+/* ---------- B. Self-attention sobre una oración ---------- */
+{
+  const svg = $('b-svg'), tv = range('b-t', v => fx(v, 2), () => draw());
+  $('b-q').innerHTML = TOK.map((t, i) => `<option value="${i}"${i === 0 ? ' selected' : ''}>${t}</option>`).join('');
+  function draw() {
+    const p = $('b-p').value, A = attn(mm(EMB, presetQ(p)), mm(EMB, presetK(p)), tv()), q = +$('b-q').value;
+    heatmap(svg, A, TOK, TOK, { sel: q, nums: true, L: 78, T: 78, fs: 13 });
+    const top = A[q].map((v, j) => [TOK[j], v]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const H = -A[q].reduce((s, v) => s + (v > 0 ? v * Math.log(v) : 0), 0);
+    $('b-out').innerHTML = `Consulta «<b>${TOK[q]}</b>» atiende a:<br>` + top.map(([t, v]) => `${t} <b>${(v * 100).toFixed(0)}&nbsp;%</b>`).join('<br>') + `<br>Entropía ${fx(H, 2)} (máx. ${fx(Math.log(8), 2)})`;
+  }
+  svg.addEventListener('click', e => { const r = e.target.dataset && e.target.dataset.r; if (r != null) { $('b-q').value = r; draw(); } });
+  $('b-p').addEventListener('change', draw); $('b-q').addEventListener('change', draw);
+  live($('fb').querySelector('.stage'), draw);
+}
+
+/* ---------- C. Efecto de la escala ---------- */
+{
+  const svg = $('c-svg'), dv = range('c-d', v => 2 ** v, () => draw());
+  let seed = 2;
+  function draw() {
+    const d = 2 ** dv(), r = rng(seed), q = Array.from({ length: d }, () => randn(r)), K = Array.from({ length: 10 }, () => Array.from({ length: d }, () => randn(r)));
+    const s = K.map(k => k.reduce((a, v, i) => a + v * q[i], 0)), p0 = softmax(s), p1 = softmax(s.map(v => v / Math.sqrt(d)));
+    const W = svg.clientWidth, H = svg.clientHeight, m = { l: 40, r: 10, t: 14, b: 28 }, gw = (W - m.l - m.r) / 10, Y = v => m.t + (1 - v) * (H - m.t - m.b);
+    const mute = col('--mute'), car = col('--car'), ink = col('--ink'), rule = col('--rule');
+    let g = '';
+    for (const v of [0, 0.5, 1]) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${rule}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="${mute}">${v}</text>`;
+    p0.forEach((v, k) => { const x = m.l + k * gw + gw * 0.12, w = gw * 0.36; g += `<rect x="${x}" y="${Y(v)}" width="${w}" height="${Y(0) - Y(v)}" fill="${col('--mute', .6)}"/><rect x="${x + w + 2}" y="${Y(p1[k])}" width="${w}" height="${Y(0) - Y(p1[k])}" fill="${car}"/><text x="${x + w}" y="${H - 9}" text-anchor="middle" font-size="11" fill="${ink}">k${k + 1}</text>`; });
+    svg.innerHTML = g;
+    const ent = p => -p.reduce((a, v) => a + (v > 0 ? v * Math.log(v) : 0), 0), sd = Math.sqrt(s.reduce((a, v) => a + v * v, 0) / s.length);
+    $('c-out').innerHTML = `Desviación de las puntuaciones: ${fx(sd, 1)} (teórica √${d} = ${fx(Math.sqrt(d), 1)})<br>Sin escalar: peso máximo <b>${fx(Math.max(...p0), 3)}</b>, entropía <b>${fx(ent(p0), 2)}</b><br>Con √d: peso máximo <b>${fx(Math.max(...p1), 3)}</b>, entropía <b>${fx(ent(p1), 2)}</b>`;
+  }
+  $('c-new').addEventListener('click', () => { seed++; draw(); });
+  live($('fc').querySelector('.stage'), draw);
+}
+
+/* ---------- D. Tres cabezas ---------- */
+{
+  const heads = [
+    ['Cabeza 1: token anterior', () => TOK.map((_, i) => softmax(TOK.map((__, j) => (j === i - 1 ? 6 : 0))))],
+    ['Cabeza 2: hacia el sustantivo', () => attn(mm(EMB, presetQ('both')), mm(EMB, presetK('both')), 1)],
+    ['Cabeza 3: promedio amplio', () => { const r = rng(3); return TOK.map(() => softmax(TOK.map(() => randn(r) * 0.25))); }]
+  ];
+  function draw() {
+    const narrow = $('d-stage').clientWidth < 640;
+    $('d-stage').style.gridTemplateColumns = narrow ? 'minmax(0,1fr)' : 'repeat(3,minmax(0,1fr))';
+    heads.forEach(([t, f], k) => heatmap($(`d-${k}`), f(), TOK, TOK, { title: t, L: 70, T: 84, fs: 12 }));
+  }
+  live($('d-stage'), draw);
+}
+
+/* ---------- E. Codificación posicional ---------- */
+{
+  const cv = $('e-heat'), svg = $('e-sim'), dv = range('e-d', v => v, () => draw()), pv = range('e-p', v => v, () => draw()), N = 64;
+  const pe = (p, d) => Array.from({ length: d }, (_, k) => { const i = Math.floor(k / 2), a = p / 10000 ** (2 * i / d); return k % 2 ? Math.cos(a) : Math.sin(a); });
+  function draw() {
+    const d = dv(), p0 = pv(), P = Array.from({ length: N }, (_, p) => pe(p, d));
+    const { g, W, H } = ctx(cv), off = document.createElement('canvas'); off.width = N; off.height = d;
+    const og = off.getContext('2d'), im = og.createImageData(N, d), b = rgb('--bg'), c1 = rgb('--car'), c0 = rgb('--pru');
+    for (let p = 0; p < N; p++) for (let k = 0; k < d; k++) { const v = P[p][k], c = v >= 0 ? c1 : c0, a = Math.abs(v) * 0.85, o = (k * N + p) * 4; for (let q = 0; q < 3; q++) im.data[o + q] = b[q] + (c[q] - b[q]) * a; im.data[o + 3] = 255; }
+    og.putImageData(im, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(off, 30, 8, W - 40, H - 30);
+    g.strokeStyle = col('--ink'); g.lineWidth = 2; const x = 30 + (p0 + 0.5) / N * (W - 40); g.beginPath(); g.moveTo(x, 6); g.lineTo(x, H - 20); g.stroke();
+    g.fillStyle = col('--mute'); g.font = '11px Literata, serif'; g.fillText('dim 0', 0, 18); g.fillText(`dim ${d - 1}`, 0, H - 24); g.fillText('posición →', W - 70, H - 6);
+    const sim = P.map((v, p) => [p, v.reduce((s, q, k) => s + q * P[p0][k], 0)]);
+    plot(svg, { x: [0, N - 1], y: [Math.min(...sim.map(q => q[1])) - 1, d / 2 + 2], xl: 'posición p', series: [{ pts: sim, color: col('--car') }], vlines: [{ x: p0, color: col('--ink') }] });
+    $('e-out').innerHTML = `Similitud consigo misma: ${fx(d / 2, 0)} (= d/2)<br>Con p₀ ± 1: ${fx(sim[Math.min(N - 1, p0 + 1)][1], 1)}<br>Con p₀ ± 10: ${fx(sim[Math.min(N - 1, p0 + 10)][1], 1)}`;
+  }
+  live($('e-stage'), draw);
+}
+
+/* ---------- F. Arquitecturas y máscaras ---------- */
+{
+  const sA = $('f-arch'), sM = $('f-mask');
+  const V = {
+    ed: { cols: [['Codificador', ['Embedding + posición', 'N× | Self-attention completa', 'N× | Add & LayerNorm', 'N× | Feed-forward', 'N× | Add & LayerNorm']], ['Decodificador', ['Embedding + posición (desplazada)', 'N× | Self-attention causal', 'N× | Add & LayerNorm', 'N× | Atención cruzada', 'N× | Add & LayerNorm', 'N× | Feed-forward', 'N× | Add & LayerNorm', 'Lineal + softmax']]], masks: [['Codificador: completa', 'full'], ['Decodificador: causal', 'causal'], ['Atención cruzada', 'cross']],
+      txt: '<b>Codificador–decodificador</b> (Transformer original, T5, BART). El decodificador consulta al codificador mediante la atención cruzada. Se entrena para traducir, resumir o, en T5, para reconstruir fragmentos borrados del texto.' },
+    bert: { cols: [['Codificador', ['Embedding de token + segmento + posición', 'N× | Self-attention completa', 'N× | Add & LayerNorm', 'N× | Feed-forward', 'N× | Add & LayerNorm', 'Cabeza: [CLS] → clase, o cada token → palabra enmascarada']]], masks: [['Bidireccional: todos ven a todos', 'full']],
+      txt: '<b>Solo codificador</b> (BERT, RoBERTa). Se preentrena ocultando el 15&nbsp;% de los tokens con [MASK] y prediciéndolos a partir del contexto de ambos lados. Se adapta a clasificación, entidades o búsqueda semántica; no genera texto.' },
+    gpt: { cols: [['Decodificador', ['Embedding + posición', 'N× | Self-attention causal', 'N× | Add & LayerNorm', 'N× | Feed-forward', 'N× | Add & LayerNorm', 'Lineal + softmax → siguiente token']]], masks: [['Causal: solo el pasado', 'causal']],
+      txt: '<b>Solo decodificador</b> (GPT y casi todos los LLM). Se preentrena prediciendo el siguiente token; la máscara causal impide mirar el futuro. Genera texto token a token (cuaderno 3.1).' },
+    vit: { cols: [['Codificador', ['Parches 16×16 → proyección lineal', '+ token [CLS] + posición', 'N× | Self-attention completa', 'N× | Add & LayerNorm', 'N× | Feed-forward', 'N× | Add & LayerNorm', 'MLP sobre [CLS] → clase']]], masks: [['Todos los parches se ven', 'full']],
+      txt: '<b>Vision Transformer</b>. La imagen se trata como una secuencia de parches con un token [CLS] al inicio. Sin la inductividad de la convolución necesita más datos, pero preentrenado a gran escala compite con las mejores CNN.' }
+  };
+  function draw() {
+    const v = V[$('f-v').value], W = sA.clientWidth, H = sA.clientHeight, ink = col('--ink'), mute = col('--mute'), car = col('--car'), pru = col('--pru'), soft = col('--soft'), bg = col('--bg'), rule = col('--rule');
+    const nc = v.cols.length, cw = (W - 24 - (nc - 1) * 16) / nc;
+    let s = ''; const geo = [];
+    v.cols.forEach(([t, blocks], c) => {
+      const x = 12 + c * (cw + 16), bh = Math.min(40, (H - 60) / blocks.length - 6), fs = cw < 170 ? 10.5 : 12, total = blocks.length * (bh + 6), base = Math.min(H - 12, (H + total) / 2 + 14);
+      const Yb = i => base - (i + 1) * (bh + 6);
+      geo.push({ x, bh, Yb });
+      s += `<text x="${x}" y="${Yb(blocks.length - 1) - 30}" font-size="13" font-weight="700" fill="${ink}">${t}</text>`;
+      const rep = blocks.map((b, i) => b.startsWith('N×') ? i : -1).filter(i => i >= 0);
+      let tag = '';
+      if (rep.length) { const y0 = Yb(rep[rep.length - 1]) - 4, y1 = Yb(rep[0]) + bh + 4; s += `<rect x="${x - 5}" y="${y0}" width="${cw + 10}" height="${y1 - y0}" rx="10" fill="none" stroke="${mute}" stroke-dasharray="5 4"/>`; tag = `<rect x="${x + cw - 30}" y="${y0 - 9}" width="30" height="18" rx="9" fill="${ink}"/><text x="${x + cw - 15}" y="${y0 + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${bg}">N×</text>`; }
+      blocks.forEach((b, i) => {
+        const y = Yb(i), lab = b.replace('N× | ', ''), att = /tention|Atención/.test(lab);
+        s += `<rect x="${x}" y="${y}" width="${cw}" height="${bh}" rx="6" fill="${att ? (lab.includes('causal') ? car : lab.includes('cruzada') ? pru : col('--car', .75)) : lab.includes('Add') ? soft : bg}" stroke="${att ? 'none' : rule}"/>`;
+        s += `<text x="${x + cw / 2}" y="${y + bh / 2 + 4}" text-anchor="middle" font-size="${fs}" fill="${att ? bg : ink}">${lab.length > 44 && cw < 220 ? lab.slice(0, 42) + '…' : lab}</text>`;
+        if (i) s += `<line x1="${x + cw / 2}" y1="${y + bh}" x2="${x + cw / 2}" y2="${y + bh + 6}" stroke="${mute}" stroke-width="2"/>`;
+      });
+      s += tag;
+    });
+    if (nc === 2) { const e = geo[0], d = geo[1], ex = e.x + cw, ey = e.Yb(4) + e.bh / 2, cy = d.Yb(3) + d.bh / 2; s += `<path d="M${ex} ${ey} C ${ex + 12} ${ey}, ${d.x - 12} ${cy}, ${d.x} ${cy}" fill="none" stroke="${pru}" stroke-width="2.5"/><circle cx="${d.x}" cy="${cy}" r="4" fill="${pru}"/>`; }
+    sA.innerHTML = s;
+    // máscaras
+    const MW = sM.clientWidth, MH = sM.clientHeight, k = v.masks.length, n = 6, cell = Math.max(8, Math.min((MW - 60) / n, (MH - 30 * k) / k / n - 2));
+    let t = '';
+    v.masks.forEach(([lab, kind], q) => {
+      const y0 = 26 + q * (n * cell + 34), x0 = 40;
+      t += `<text x="${x0}" y="${y0 - 8}" font-size="12" font-weight="700" fill="${ink}">${lab}</text>`;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const on = kind === 'full' || kind === 'cross' || j <= i; t += `<rect x="${x0 + j * cell + 1}" y="${y0 + i * cell + 1}" width="${cell - 2}" height="${cell - 2}" rx="2" fill="${on ? (kind === 'causal' ? car : kind === 'cross' ? pru : col('--car', .75)) : soft}" stroke="${rule}"/>`; }
+      if (q === 0) t += `<text x="${x0 - 6}" y="${y0 + cell * 0.7}" text-anchor="end" font-size="10" fill="${mute}">t1</text><text x="${x0 - 6}" y="${y0 + n * cell - 4}" text-anchor="end" font-size="10" fill="${mute}">t6</text>`;
+    });
+    sM.innerHTML = t;
+    $('f-out').innerHTML = v.txt;
+    $('f-stage').style.gridTemplateColumns = $('f-stage').clientWidth < 560 ? 'minmax(0,1fr)' : 'minmax(0,1.25fr) minmax(0,1fr)';
+  }
+  $('f-v').addEventListener('change', draw);
+  live($('f-stage'), draw);
+}
+
+/* ---------- G. Parches de ViT ---------- */
+{
+  const N = 96, img = document.createElement('canvas'); img.width = img.height = N;
+  { const g = img.getContext('2d'); const sky = g.createLinearGradient(0, 0, 0, N); sky.addColorStop(0, '#8ec5e8'); sky.addColorStop(1, '#e9f3f9'); g.fillStyle = sky; g.fillRect(0, 0, N, N);
+    g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(72, 22, 11, 0, 7); g.fill(); g.fillStyle = '#3f7d4e'; g.beginPath(); g.moveTo(0, 70); g.quadraticCurveTo(30, 44, 60, 68); g.quadraticCurveTo(80, 54, 96, 66); g.lineTo(96, 96); g.lineTo(0, 96); g.fill();
+    g.fillStyle = '#b5452f'; g.fillRect(30, 58, 26, 22); g.fillStyle = '#7a2e22'; g.beginPath(); g.moveTo(26, 60); g.lineTo(43, 46); g.lineTo(60, 60); g.fill(); g.fillStyle = '#f5e6c8'; g.fillRect(40, 68, 7, 12); }
+  function draw() {
+    const P = +$('g-p').value, n = N / P, cv = $('g-img'), { g, W, H } = ctx(cv), side = Math.min(H - 16, W / 2 - 24), x0 = 12, y0 = 8;
+    g.fillStyle = col('--bg'); g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = false;
+    g.drawImage(img, x0, y0, side, side); g.strokeStyle = col('--bg'); g.lineWidth = 2;
+    for (let k = 1; k < n; k++) { const t = k / n * side; g.beginPath(); g.moveTo(x0 + t, y0); g.lineTo(x0 + t, y0 + side); g.moveTo(x0, y0 + t); g.lineTo(x0 + side, y0 + t); g.stroke(); }
+    const gap = Math.max(2, Math.min(8, 40 / n)), ex = W / 2 + 12, ps = (Math.min(W - ex - 12, side) - gap * (n - 1)) / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) g.drawImage(img, j * P, i * P, P, P, ex + j * (ps + gap), y0 + i * (ps + gap), ps, ps);
+    const sq = $('g-seq'), c2 = ctx(sq), tot = n * n + 1, w = Math.min(28, (c2.W - 20) / tot), sy = (c2.H - w) / 2 - 6;
+    c2.g.fillStyle = col('--bg'); c2.g.fillRect(0, 0, c2.W, c2.H); c2.g.imageSmoothingEnabled = false;
+    c2.g.fillStyle = col('--car'); c2.g.fillRect(10, sy, w - 1, w); c2.g.fillStyle = col('--ink'); c2.g.font = '11px Literata, serif'; c2.g.fillText('[CLS]', 8, sy + w + 14);
+    for (let k = 0; k < n * n; k++) c2.g.drawImage(img, (k % n) * P, Math.floor(k / n) * P, P, P, 10 + (k + 1) * w, sy, w - 1, w);
+    c2.g.fillText(`${n * n} parches →`, Math.min(c2.W - 80, 10 + tot * w + 6), sy + w + 14);
+    $('g-out').innerHTML = `Parches: (96/${P})² = <b>${n * n}</b><br>Longitud de la secuencia con [CLS]: <b>${n * n + 1}</b><br>Valores por parche: ${P}·${P}·3 = ${P * P * 3}<br>Pesos de atención por cabeza: ${(n * n + 1) ** 2}`;
+  }
+  $('g-p').addEventListener('change', draw);
+  live($('g-stage'), draw);
+}
+}
+
+</script>
+</body>
+</html>

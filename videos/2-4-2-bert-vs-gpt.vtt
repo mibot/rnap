@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:12.260
+Del Transformer completo salieron dos familias. BERT usa solo el encoder; GPT, solo el decoder. La diferencia está en qué puede mirar cada palabra.
+
+2
+00:00:12.600 --> 00:00:25.975
+BERT se entrena tapando palabras al azar con la ficha MASK y luego prediciéndolas. Para adivinar la palabra tapada, mira a ambos lados: El gato, MASK, sobre la alfombra.
+
+3
+00:00:26.317 --> 00:00:39.134
+Por eso su atención es bidireccional: la matriz está completa. BERT es muy bueno para entender texto: clasificar, extraer entidades o responder preguntas sobre un pasaje.
+
+4
+00:00:39.483 --> 00:00:49.561
+GPT, en cambio, se entrena prediciendo el siguiente token. Solo puede mirar hacia atrás, gracias a la máscara causal, y su matriz es triangular.
+
+5
+00:00:49.900 --> 00:00:59.699
+Como su entrenamiento ya consiste en generar, GPT sirve para escribir texto continuo, y al escalarlo dio lugar a los grandes modelos de lenguaje actuales.
+
+6
+00:01:00.033 --> 00:01:06.256
+En resumen: BERT entiende mirando a los dos lados; GPT genera mirando solo al pasado.

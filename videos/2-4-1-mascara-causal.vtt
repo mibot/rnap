@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:14.582
+Cuando un Transformer genera texto, lo hace palabra por palabra. Al predecir la tercera palabra, todavía no conoce la cuarta ni la quinta. Durante el entrenamiento hay que impedir que haga trampa mirando el futuro.
+
+2
+00:00:14.917 --> 00:00:24.112
+Partimos de la matriz de puntajes de self-attention. Cada fila es una palabra que pregunta; cada columna, una palabra que responde.
+
+3
+00:00:24.450 --> 00:00:35.317
+La máscara causal suma menos infinito a todas las posiciones por encima de la diagonal. La palabra de la fila i no puede ver las columnas que vienen después de ella.
+
+4
+00:00:35.667 --> 00:00:45.744
+Al aplicar softmax, e elevado a menos infinito es cero. Esos pesos desaparecen, y cada fila reparte su atención solo entre el pasado y sí misma.
+
+5
+00:00:46.083 --> 00:00:54.303
+Fíjate en la primera fila: Yo solo puede mirarse a sí misma, con peso uno. La última, neuronales, ve la frase completa.
+
+6
+00:00:54.650 --> 00:01:05.981
+Así, en una sola pasada entrenamos todas las posiciones en paralelo, sin filtrar información del futuro. Esta es la máscara que usan los decoders como GPT.

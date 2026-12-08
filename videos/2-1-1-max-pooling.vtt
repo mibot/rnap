@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.216
+Después de una convolución suele venir una capa de pooling. Aquí tenemos un mapa de cuatro por cuatro, que vamos a reducir a dos por dos.
+
+2
+00:00:08.266 --> 00:00:16.207
+Dividimos el mapa en bloques de dos por dos que no se superponen. De cada bloque nos quedamos solo con el valor máximo. En el primero, es seis.
+
+3
+00:00:17.100 --> 00:00:19.883
+En el segundo bloque, el máximo es cinco.
+
+4
+00:00:19.933 --> 00:00:21.791
+En el tercero, tres.
+
+5
+00:00:22.333 --> 00:00:24.376
+Y en el último, siete.
+
+6
+00:00:24.733 --> 00:00:38.619
+El pooling reduce el tamaño del mapa a la cuarta parte, conserva la activación más fuerte de cada región y hace a la red un poco más tolerante a pequeños desplazamientos. Además, no tiene parámetros que aprender.

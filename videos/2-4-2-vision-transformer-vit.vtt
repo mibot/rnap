@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.802
+¿Se puede usar un Transformer con imágenes? La idea del Vision Transformer es tratar una imagen como si fuera una frase.
+
+2
+00:00:08.150 --> 00:00:22.082
+Cortamos la imagen de doscientos veinticuatro por doscientos veinticuatro píxeles en parches de dieciséis por dieciséis. Salen catorce por catorce, es decir, ciento noventa y seis parches. Esas son nuestras palabras.
+
+3
+00:00:22.417 --> 00:00:34.027
+Cada parche se aplana en un vector de dieciséis por dieciséis por tres, es decir, setecientos sesenta y ocho números, y una capa lineal lo proyecta a la dimensión del modelo.
+
+4
+00:00:34.367 --> 00:00:44.955
+Al inicio se añade un token especial, CLS, y a cada vector se le suma su codificación de posición, porque el Transformer no sabe dónde estaba cada parche.
+
+5
+00:00:45.300 --> 00:00:58.303
+La secuencia entra en el mismo encoder que usa BERT. Al final, la salida del token CLS resume toda la imagen, y una capa de clasificación predice la clase: montaña.
+
+6
+00:00:58.650 --> 00:01:11.932
+Desde el primer bloque, cada parche puede atender a cualquier otro, incluso a los de la esquina opuesta. A cambio, ViT necesita muchos datos de entrenamiento para superar a las redes convolucionales.

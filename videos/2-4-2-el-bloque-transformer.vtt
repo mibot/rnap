@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.034
+Ya tenemos las piezas. Ahora armemos un bloque del Transformer. Entran los embeddings, sumados con la codificación posicional.
+
+2
+00:00:08.383 --> 00:00:14.653
+Primero, multi-head self-attention: cada palabra mezcla información de todas las demás.
+
+3
+00:00:15.000 --> 00:00:25.681
+Luego sumamos la entrada original a la salida, con una conexión residual, y normalizamos con LayerNorm. Esto ayuda a que el gradiente fluya en redes profundas.
+
+4
+00:00:26.017 --> 00:00:38.788
+Después viene una red feed-forward, aplicada a cada posición por separado: dos capas densas con una activación en medio. Y otra vez, suma residual y normalización.
+
+5
+00:00:39.133 --> 00:00:45.403
+Ese bloque se apila N veces; en el modelo original, seis. Esa pila es el encoder.
+
+6
+00:00:45.750 --> 00:00:58.753
+El decoder usa el mismo bloque con dos cambios: su self-attention lleva máscara causal, y añade una capa de cross-attention, donde sus consultas miran las claves y los valores que salen del encoder.
+
+7
+00:00:59.100 --> 00:01:21.205
+¿Por qué reemplazó a las redes recurrentes? Self-attention cuesta n al cuadrado por d, pero todas las posiciones se calculan en paralelo, y cualquier par de palabras queda a un solo paso. Una red recurrente cuesta n por d al cuadrado, pero necesita n pasos, uno detrás de otro.

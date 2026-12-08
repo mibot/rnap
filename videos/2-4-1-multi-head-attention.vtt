@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:14.350
+Una sola atención produce un único patrón de pesos por palabra. Pero una frase tiene varias relaciones a la vez: quién hace qué, qué palabra va al lado de cuál, a quién se refiere un verbo como tenía.
+
+2
+00:00:14.667 --> 00:00:29.156
+Multi-head attention divide el vector de quinientas doce dimensiones en ocho cabezas de sesenta y cuatro. Cada cabeza tiene sus propias matrices Q, K y V, y calcula su atención por separado.
+
+3
+00:00:29.500 --> 00:00:40.971
+Así, cada cabeza puede especializarse. Una mira a la palabra anterior. Otra une el verbo con su sujeto y su objeto. Otra resuelve quién tenía hambre: el gato.
+
+4
+00:00:41.300 --> 00:00:51.795
+Las ocho salidas de sesenta y cuatro se concatenan para volver a quinientas doce dimensiones, y una matriz W O las mezcla en la representación final.
+
+5
+00:00:52.133 --> 00:01:10.663
+El costo es casi el mismo que el de una sola cabeza de quinientas doce, porque cada cabeza trabaja en una dimensión más pequeña. Ganamos varias formas de mirar la frase por el mismo precio. En modelos entrenados se han visto cabezas así, aunque no todas son tan fáciles de interpretar.

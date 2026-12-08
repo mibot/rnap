@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2.3 Embeddings y Redes Recurrentes</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/nb.css">
+
+</head>
+<body>
+<nav class="top"><a href="index.html">← Cuadernos del curso</a><span class="where">Unidad 2 · Arquitecturas Profundas</span></nav>
+<main class="wrap">
+<header class="hero">
+<p class="kick">Cuaderno 2.3</p>
+<h1>Embeddings y Redes Recurrentes</h1>
+<p class="lead">Cómo convertir palabras en vectores que capturan significado (Word2Vec, GloVe) y cómo procesar secuencias con redes recurrentes: el problema del gradiente en el tiempo, las compuertas de LSTM y GRU, y el cuello de botella de los modelos seq2seq.</p>
+<p class="meta"><span>Subtemas 2.3.1, 2.3.2</span><span>Tiempo sugerido: 2 sesiones de 2 horas</span><span>Código: NumPy y Keras</span><span>2 videos cortos</span></p>
+<div class="dl"><a class="btn" href="ipynb/2-3.ipynb" download="2_3 Embeddings y Redes Recurrentes.ipynb">Descargar notebook (.ipynb)</a><a class="btn ghost" id="colab" data-nbfile="ipynb/2-3.ipynb" target="_blank" rel="noopener" hidden>Abrir en Colab</a><small>Incluye el código y los ejercicios para Colab o Jupyter.</small></div>
+</header>
+</main>
+<div class="tocbar"><div class="wrap"><ul class="toc"><li><a href="#s1">2.3.1 Representación vectorial</a></li><li><a href="#s2">2.3.2 RNN, LSTM, GRU y seq2seq</a></li><li><a href="#claves">Ideas clave</a></li><li><a href="#ejercicios">Ejercicios</a></li><li><a href="#refs">Referencias</a></li></ul></div></div>
+<main class="wrap">
+<section class="sec" id="s1">
+<h2><span class="n">2.3.1</span>Representación vectorial y word embeddings</h2>
+<div class="read">
+<p>Una red neuronal solo procesa números, así que el texto debe convertirse en vectores. La opción más simple es el <strong>one-hot</strong>: con un vocabulario de \(|V|\) palabras, cada palabra es un vector de longitud \(|V|\) con un 1 en su posición. Tiene dos defectos graves: con 50 000 palabras cada vector tiene 50 000 dimensiones, y todas las palabras quedan a la misma distancia entre sí, de modo que «perro» está tan lejos de «gato» como de «Quito».</p>
+<div class="def">
+<p>Un <strong>embedding</strong> asigna a cada palabra un vector denso de dimensión pequeña \(d\) (entre 50 y 1000), guardado como una fila de una matriz \(E\in\mathbb{R}^{|V|\times d}\). Obtener el vector de una palabra es una búsqueda, \(\mathbf{e}_w = E[w]\), equivalente a multiplicar su one-hot por \(E\). La similitud entre palabras se mide con el coseno:</p>
+$$\cos(\mathbf{u},\mathbf{v}) = \frac{\mathbf{u}^\top\mathbf{v}}{\lVert\mathbf{u}\rVert\,\lVert\mathbf{v}\rVert}.$$
+</div>
+<p>¿Cómo se aprenden esos vectores? Con la <strong>hipótesis distribucional</strong>: las palabras que aparecen en contextos parecidos tienen significados parecidos («conocerás una palabra por la compañía que mantiene», J. R. Firth).</p>
+
+<h3>Word2Vec</h3>
+<p>Mikolov et al. (2013) propusieron dos tareas auxiliares que se resuelven con una red de una sola capa. <strong>CBOW</strong> predice una palabra a partir de su contexto; <strong>skip-gram</strong> predice el contexto a partir de la palabra. Para no calcular un softmax sobre todo el vocabulario, el <strong>muestreo negativo</strong> convierte el problema en una clasificación binaria: distinguir los pares (palabra, contexto) reales de \(k\) pares formados con palabras al azar:</p>
+$$\mathcal{L} = -\log\sigma(\mathbf{c}_o^\top\mathbf{w}_c) - \sum_{i=1}^{k}\log\sigma(-\mathbf{c}_{n_i}^\top\mathbf{w}_c).$$
+<p>Lo que interesa al final no es el clasificador sino los vectores \(\mathbf{w}\): palabras con contextos parecidos terminan con vectores parecidos.</p>
+</div>
+
+<figure class="fig" id="fa">
+<div class="fig-h"><b>Word2Vec entrenado en tu navegador</b><span>Skip-gram con muestreo negativo sobre un corpus sintético de 1500 frases</span></div>
+<div class="fig-b">
+<div class="stage tall"><canvas aria-label="Proyección de los embeddings de las palabras"></canvas></div>
+<div class="ctl">
+<label><span class="row"><span>Dimensión \(d\)</span> <output for="a-d"></output></span><input type="range" id="a-d" min="2" max="32" step="1" value="16"></label>
+<label><span class="row"><span>Ventana de contexto</span> <output for="a-w"></output></span><input type="range" id="a-w" min="1" max="4" step="1" value="2"></label>
+<div class="btns full"><button type="button" id="a-run">Entrenar</button><button type="button" class="ghost" id="a-rst">Reiniciar</button></div>
+<label>Vecinos más cercanos de<select id="a-q"></select></label>
+<div class="readout full" id="a-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--ink)"></i>Animales</span><span class="key"><i style="background:var(--car)"></i>Frutas</span><span class="key"><i style="background:var(--pru)"></i>Países</span><span class="key"><i style="background:rgb(46,125,70)"></i>Capitales</span>Proyección de los vectores a 2 dimensiones con análisis de componentes principales. Nadie le dice al modelo qué palabra es un animal: los grupos salen solo de los contextos.</figcaption>
+</figure>
+
+<div class="read">
+<h3>GloVe y los métodos de conteo</h3>
+<p>Otra familia parte de contar cuántas veces aparece cada palabra cerca de cada otra, en una matriz de co-ocurrencias \(X\). <strong>GloVe</strong> (Pennington et al., 2014) busca vectores cuyo producto punto aproxime el logaritmo de esos conteos, \(\mathbf{w}_i^\top\tilde{\mathbf{w}}_j + b_i + \tilde b_j \approx \log X_{ij}\), con una ponderación que resta importancia a los pares muy raros y a los muy frecuentes. Combina la eficiencia de los conteos globales con la calidad de Word2Vec.</p>
+</div>
+
+<figure class="fig" id="fb">
+<div class="fig-h"><b>Matriz de co-ocurrencias del corpus</b><span>Conteos con ventana de 2 palabras, en escala logarítmica</span></div>
+<div class="fig-b wide">
+<div class="stage" style="min-height:0"><svg id="b-svg" style="position:relative;display:block;width:100%" aria-label="Mapa de calor de co-ocurrencias"></svg></div>
+</div>
+<figcaption class="cap">Las palabras del mismo grupo comparten filas casi iguales: aparecen junto a las mismas palabras («come», «fruta», «país», «capital»). Esa semejanza entre filas es lo que GloVe convierte en vectores cercanos.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Embeddings preentrenados</h3>
+<p>Entrenar buenos embeddings requiere miles de millones de palabras, así que lo habitual es descargar vectores ya entrenados: Word2Vec de Google News, GloVe de Wikipedia, o fastText, que también tiene vectores para español y maneja palabras fuera del vocabulario gracias a sus subpalabras. Con vectores de calidad aparecen regularidades lineales: \(\mathbf{e}_{\text{king}}-\mathbf{e}_{\text{man}}+\mathbf{e}_{\text{woman}}\approx\mathbf{e}_{\text{queen}}\). En Keras, la capa <code>Embedding</code> es la matriz \(E\): se puede entrenar desde cero junto con el resto del modelo o inicializar con vectores preentrenados. Su gran limitación es que dan <em>un solo vector por palabra</em>: «banco» tiene el mismo vector en «banco del parque» y en «banco central». Los modelos contextuales del cuaderno 2.4 resuelven eso.</p>
+</div>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy"><code class="language-python">import numpy as np
+
+vocab = [&quot;perro&quot;, &quot;gato&quot;, &quot;manzana&quot;, &quot;naranja&quot;, &quot;quito&quot;, &quot;lima&quot;]
+idx = {p: i for i, p in enumerate(vocab)}
+
+# One-hot: cada palabra es un vector de tamaño |V| con un solo 1. Todas están a la misma distancia.
+one_hot = np.eye(len(vocab))
+coseno = lambda a, b: a @ b / (np.linalg.norm(a) * np.linalg.norm(b))
+print(&quot;one-hot   perro·gato =&quot;, coseno(one_hot[idx[&quot;perro&quot;]], one_hot[idx[&quot;gato&quot;]]),
+      &quot;  perro·manzana =&quot;, coseno(one_hot[idx[&quot;perro&quot;]], one_hot[idx[&quot;manzana&quot;]]))
+
+# Embedding: una matriz E de |V| × d; la representación de una palabra es una FILA de E (una búsqueda, no un producto)
+E = np.array([[0.9, 0.8, 0.1], [0.8, 0.9, 0.0], [0.1, 0.0, 0.9],      # valores escritos a mano para ilustrar
+              [0.0, 0.1, 0.8], [-0.7, 0.2, 0.1], [-0.8, 0.3, 0.0]])
+print(&quot;embedding perro·gato =&quot;, round(coseno(E[idx[&quot;perro&quot;]], E[idx[&quot;gato&quot;]]), 3),
+      &quot;  perro·manzana =&quot;, round(coseno(E[idx[&quot;perro&quot;]], E[idx[&quot;manzana&quot;]]), 3))
+print(&quot;one_hot @ E es lo mismo que E[i]:&quot;, np.allclose(one_hot[idx[&quot;gato&quot;]] @ E, E[idx[&quot;gato&quot;]]))</code></pre><pre data-tab="Corpus"><code class="language-python">import numpy as np
+
+def corpus(n=1500, semilla=0):
+    &quot;&quot;&quot;Corpus sintético en español con cuatro grupos de palabras que aparecen en contextos distintos.&quot;&quot;&quot;
+    r = np.random.default_rng(semilla)
+    animales = [&quot;perro&quot;, &quot;gato&quot;, &quot;caballo&quot;, &quot;conejo&quot;, &quot;burro&quot;]
+    frutas = [&quot;manzana&quot;, &quot;naranja&quot;, &quot;piña&quot;, &quot;pera&quot;, &quot;guayaba&quot;]
+    pares = [(&quot;ecuador&quot;, &quot;quito&quot;), (&quot;perú&quot;, &quot;lima&quot;), (&quot;colombia&quot;, &quot;bogotá&quot;), (&quot;chile&quot;, &quot;santiago&quot;), (&quot;venezuela&quot;, &quot;caracas&quot;), (&quot;uruguay&quot;, &quot;montevideo&quot;)]
+    plantillas = [
+        lambda: f&quot;el {r.choice(animales)} come y duerme en la granja&quot;,
+        lambda: f&quot;mi {r.choice(animales)} corre por el campo&quot;,
+        lambda: f&quot;el {r.choice(animales)} es un animal tranquilo&quot;,
+        lambda: f&quot;la {r.choice(frutas)} es una fruta dulce&quot;,
+        lambda: f&quot;compré una {r.choice(frutas)} madura en el mercado&quot;,
+        lambda: f&quot;el jugo de {r.choice(frutas)} es rico&quot;,
+        lambda: (lambda p: f&quot;{p[0]} es un país y su capital es {p[1]}&quot;)(pares[r.integers(len(pares))]),
+        lambda: f&quot;viajé a {pares[r.integers(len(pares))][0]} en vacaciones&quot;,
+        lambda: f&quot;{pares[r.integers(len(pares))][0]} es un país de sudamérica&quot;,
+        lambda: f&quot;vivo en {pares[r.integers(len(pares))][1]} una ciudad grande&quot;,
+        lambda: f&quot;la ciudad de {pares[r.integers(len(pares))][1]} tiene mucho tráfico&quot;,
+    ]
+    return [plantillas[r.integers(len(plantillas))]().split() for _ in range(n)]
+
+frases = corpus()
+vocab = sorted({w for f in frases for w in f})
+idx = {w: i for i, w in enumerate(vocab)}
+print(len(frases), &quot;frases,&quot;, sum(map(len, frases)), &quot;palabras,&quot;, len(vocab), &quot;palabras distintas&quot;)
+print(&quot; &quot;.join(frases[0]), &quot;|&quot;, &quot; &quot;.join(frases[1]))</code></pre><pre data-tab="Word2Vec (NumPy)"><code class="language-python">def skipgram(frases, d=16, ventana=2, negativos=5, epocas=15, eta=0.05, semilla=0):
+    &quot;&quot;&quot;Skip-gram con muestreo negativo: aprende a distinguir pares (palabra, contexto) reales de pares al azar.&quot;&quot;&quot;
+    r = np.random.default_rng(semilla)
+    V = len(vocab)
+    W = r.normal(0, 0.1, (V, d))          # embeddings de las palabras centrales (los que se usan al final)
+    C = r.normal(0, 0.1, (V, d))          # embeddings de las palabras de contexto
+    frec = np.bincount([idx[w] for f in frases for w in f], minlength=V) ** 0.75
+    p_neg = frec / frec.sum()             # distribución unigrama^0.75, como en el artículo original
+    sig = lambda z: 1 / (1 + np.exp(-z))
+    for epoca in range(epocas):
+        perdida, pares = 0.0, 0
+        for f in frases:
+            ids = [idx[w] for w in f]
+            for i, c in enumerate(ids):
+                for j in range(max(0, i - ventana), min(len(ids), i + ventana + 1)):
+                    if j == i: continue
+                    o = ids[j]
+                    neg = r.choice(V, negativos, p=p_neg)
+                    objetivos = np.r_[o, neg]; etiquetas = np.r_[1.0, np.zeros(negativos)]
+                    s = sig(C[objetivos] @ W[c])                   # probabilidad de «par real»
+                    g = s - etiquetas                               # gradiente de la entropía cruzada binaria
+                    gw = g @ C[objetivos]
+                    C[objetivos] -= eta * np.outer(g, W[c])
+                    W[c] -= eta * gw
+                    perdida -= np.log(s[0] + 1e-9) + np.log(1 - s[1:] + 1e-9).sum(); pares += 1
+        if epoca % 5 == 4:
+            print(f&quot;época {epoca + 1}: pérdida media {perdida / pares:.3f}&quot;)
+    return W
+
+W = skipgram(frases)
+def vecinos(p, k=4, M=W):
+    v = M / np.linalg.norm(M, axis=1, keepdims=True)
+    sims = v @ v[idx[p]]
+    return [(vocab[i], round(float(sims[i]), 2)) for i in np.argsort(-sims)[1:k + 1]]
+for p in [&quot;perro&quot;, &quot;manzana&quot;, &quot;ecuador&quot;, &quot;quito&quot;]:
+    print(f&quot;{p:9s} -&gt;&quot;, vecinos(p))</code></pre><pre data-tab="Co-ocurrencias (estilo GloVe)"><code class="language-python"># GloVe parte de la matriz de co-ocurrencias X_ij. Aquí: PPMI + SVD, un método de conteo muy cercano.
+V = len(vocab)
+X = np.zeros((V, V))
+for f in frases:
+    ids = [idx[w] for w in f]
+    for i, c in enumerate(ids):
+        for j in range(max(0, i - 2), min(len(ids), i + 3)):
+            if j != i: X[c, ids[j]] += 1.0 / abs(i - j)          # pesa más el contexto cercano, como GloVe
+total = X.sum(); pi = X.sum(1) / total; pj = X.sum(0) / total
+with np.errstate(divide=&quot;ignore&quot;):
+    pmi = np.log((X / total) / np.outer(pi, pj))
+ppmi = np.maximum(pmi, 0)                                         # información mutua puntual positiva
+U, S, _ = np.linalg.svd(ppmi)
+E_conteo = U[:, :16] * S[:16]                                    # 16 dimensiones
+for p in [&quot;perro&quot;, &quot;manzana&quot;, &quot;ecuador&quot;, &quot;quito&quot;]:
+    print(f&quot;{p:9s} -&gt;&quot;, vecinos(p, M=E_conteo))</code></pre><pre data-tab="Vectores preentrenados"><code class="language-python"># Vectores GloVe entrenados en Wikipedia y Gigaword (inglés, 400 000 palabras, 50 dimensiones; unos 66 MB).
+try:
+    import gensim.downloader as api
+except ImportError:
+    import subprocess, sys
+    subprocess.check_call([sys.executable, &quot;-m&quot;, &quot;pip&quot;, &quot;install&quot;, &quot;-q&quot;, &quot;gensim&quot;])
+    import gensim.downloader as api
+
+wv = api.load(&quot;glove-wiki-gigaword-50&quot;)
+print(wv.most_similar(&quot;computer&quot;, topn=5))
+# Analogía: king − man + woman ≈ ?
+print(wv.most_similar(positive=[&quot;king&quot;, &quot;woman&quot;], negative=[&quot;man&quot;], topn=3))
+print(wv.most_similar(positive=[&quot;paris&quot;, &quot;italy&quot;], negative=[&quot;france&quot;], topn=3))</code></pre><pre data-tab="Keras: capa Embedding"><code class="language-python">import numpy as np
+import keras
+from keras import layers
+
+V_imdb, L = 10000, 200
+(x_tr, y_tr), (x_te, y_te) = keras.datasets.imdb.load_data(num_words=V_imdb)    # reseñas ya codificadas como enteros
+x_tr = keras.utils.pad_sequences(x_tr, maxlen=L); x_te = keras.utils.pad_sequences(x_te, maxlen=L)
+
+keras.utils.set_random_seed(0)
+bolsa = keras.Sequential([
+    keras.Input(shape=(L,)),
+    layers.Embedding(V_imdb, 32),          # matriz entrenable de 10 000 × 32
+    layers.GlobalAveragePooling1D(),       # promedio de los vectores: ignora el orden
+    layers.Dense(1, activation=&quot;sigmoid&quot;),
+])
+bolsa.compile(optimizer=&quot;adam&quot;, loss=&quot;binary_crossentropy&quot;, metrics=[&quot;accuracy&quot;])
+bolsa.fit(x_tr, y_tr, epochs=3, batch_size=128, validation_split=0.2, verbose=2)
+print(&quot;forma de la matriz de embeddings:&quot;, bolsa.layers[0].get_weights()[0].shape)</code></pre></div>
+</section>
+
+<section class="sec" id="s2">
+<h2><span class="n">2.3.2</span>Redes recurrentes, LSTM, GRU y seq2seq</h2>
+<div class="read">
+<p>Un promedio de embeddings ignora el orden: «el perro mordió al hombre» y «el hombre mordió al perro» quedan iguales. Una <strong>red neuronal recurrente</strong> (RNN) lee la secuencia paso a paso y mantiene un <strong>estado oculto</strong> \(\mathbf{h}_t\) que resume lo leído hasta ese momento:</p>
+$$\mathbf{h}_t = \tanh\left(W_{hh}\,\mathbf{h}_{t-1} + W_{xh}\,\mathbf{x}_t + \mathbf{b}\right).$$
+<p>Los mismos pesos se usan en todos los pasos, así que la red procesa secuencias de cualquier longitud. Para entrenarla se «desenrolla» en el tiempo y se aplica backpropagation sobre ese grafo: <em>backpropagation through time</em> (BPTT).</p>
+
+<h3>Desvanecimiento del gradiente</h3>
+<p>El gradiente que llega desde el paso \(T\) hasta el paso \(t\) es un producto de \(T-t\) jacobianos:</p>
+$$\frac{\partial\mathbf{h}_T}{\partial\mathbf{h}_t} = \prod_{k=t+1}^{T}\operatorname{diag}\!\left(1-\mathbf{h}_k^2\right)W_{hh}.$$
+<p>Si esos factores son «menores que 1», el producto se desvanece exponencialmente y la red no puede aprender dependencias largas; si son «mayores que 1», explota (lo que se controla con recorte de gradiente). Bengio et al. (1994) mostraron que es un problema estructural de las RNN simples.</p>
+</div>
+
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-3-2-rnn-y-desvanecimiento-del-gradiente.jpg"><source src="videos/2-3-2-rnn-y-desvanecimiento-del-gradiente.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-3-2-rnn-y-desvanecimiento-del-gradiente.vtt" default></video><figcaption><span><b>Video</b> · RNN y desvanecimiento del gradiente</span><span class="t">1:12</span></figcaption></figure></div>
+<figure class="fig" id="fc">
+<div class="fig-h"><b>Cuánto gradiente llega a los pasos anteriores</b><span>RNN de 16 unidades con pesos aleatorios, calculada en tu navegador</span></div>
+<div class="fig-b">
+<div class="stage"><svg id="c-svg" aria-label="Norma del gradiente según la distancia en el tiempo"></svg></div>
+<div class="ctl">
+<label><span class="row"><span>Radio espectral de \(W_{hh}\)</span> <output for="c-r"></output></span><input type="range" id="c-r" min="0.3" max="2" step="0.05" value="0.9"></label>
+<label><span class="row"><span>Puerta de olvido media de la LSTM \(\bar f\)</span> <output for="c-f"></output></span><input type="range" id="c-f" min="0.5" max="0.999" step="0.001" value="0.97"></label>
+<div class="btns"><button type="button" class="ghost" id="c-new">Otra secuencia</button></div>
+<div class="readout full" id="c-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--ink)"></i>RNN simple: \(\lVert\partial\mathbf{h}_T/\partial\mathbf{h}_t\rVert\)</span><span class="key"><i style="background:var(--car)"></i>Camino de la celda en una LSTM: \(\prod f_k\)</span>Escala logarítmica. El eje horizontal es cuántos pasos hacia atrás viaja el gradiente.</figcaption>
+</figure>
+
+<div class="read">
+<h3>LSTM y GRU</h3>
+<p>La <strong>LSTM</strong> (Hochreiter y Schmidhuber, 1997) agrega una <strong>celda de memoria</strong> \(\mathbf{c}_t\) que se actualiza de forma aditiva, controlada por tres <strong>compuertas</strong> con salida entre 0 y 1:</p>
+$$\begin{aligned}
+\mathbf{f}_t&=\sigma(W_f[\mathbf{h}_{t-1},\mathbf{x}_t]+\mathbf{b}_f) &&\text{olvido: cuánto conservar de } \mathbf{c}_{t-1}\\
+\mathbf{i}_t&=\sigma(W_i[\mathbf{h}_{t-1},\mathbf{x}_t]+\mathbf{b}_i) &&\text{entrada: cuánto escribir}\\
+\mathbf{g}_t&=\tanh(W_g[\mathbf{h}_{t-1},\mathbf{x}_t]+\mathbf{b}_g) &&\text{contenido candidato}\\
+\mathbf{o}_t&=\sigma(W_o[\mathbf{h}_{t-1},\mathbf{x}_t]+\mathbf{b}_o) &&\text{salida: cuánto mostrar}\\
+\mathbf{c}_t&=\mathbf{f}_t\odot\mathbf{c}_{t-1}+\mathbf{i}_t\odot\mathbf{g}_t, &\mathbf{h}_t&=\mathbf{o}_t\odot\tanh(\mathbf{c}_t).
+\end{aligned}$$
+<p>Por el camino de la celda, el gradiente se multiplica solo por \(\mathbf{f}_t\). Si la red aprende \(\mathbf{f}_t\approx1\), la información y el gradiente atraviesan cientos de pasos: la misma idea que las conexiones residuales del cuaderno 2.1. La <strong>GRU</strong> (Cho et al., 2014) simplifica la LSTM con dos compuertas (actualización y reinicio) y sin celda separada; tiene menos parámetros y suele rendir parecido.</p>
+</div>
+
+<figure class="fig" id="fd">
+<div class="fig-h"><b>Dentro de una celda LSTM</b><span>Un paso de tiempo para una sola unidad</span></div>
+<div class="fig-b">
+<div class="stage tall"><svg id="d-svg" aria-label="Diagrama de la celda LSTM con sus compuertas"></svg></div>
+<div class="ctl">
+<label><span class="row"><span>Memoria anterior \(c_{t-1}\)</span> <output for="d-c"></output></span><input type="range" id="d-c" min="-2" max="2" step="0.05" value="1.5"></label>
+<label><span class="row"><span>Olvido \(f_t\)</span> <output for="d-f"></output></span><input type="range" id="d-f" min="0" max="1" step="0.01" value="0.9"></label>
+<label><span class="row"><span>Entrada \(i_t\)</span> <output for="d-i"></output></span><input type="range" id="d-i" min="0" max="1" step="0.01" value="0.2"></label>
+<label><span class="row"><span>Candidato \(g_t\)</span> <output for="d-g"></output></span><input type="range" id="d-g" min="-1" max="1" step="0.01" value="-0.8"></label>
+<label><span class="row"><span>Salida \(o_t\)</span> <output for="d-o"></output></span><input type="range" id="d-o" min="0" max="1" step="0.01" value="0.7"></label>
+<div class="readout full" id="d-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap">En una LSTM real cada compuerta se calcula a partir de \(\mathbf{h}_{t-1}\) y \(\mathbf{x}_t\); aquí se fijan a mano para ver su efecto. El grosor de cada flecha es proporcional a la magnitud del valor que transporta.</figcaption>
+</figure>
+
+<div class="read">
+<h3>Modelos secuencia a secuencia</h3>
+<p>Para traducir, resumir o responder, la entrada y la salida son secuencias de longitudes distintas. La arquitectura <strong>seq2seq</strong> (Sutskever et al., 2014; Cho et al., 2014) usa dos RNN: un <strong>codificador</strong> lee la entrada completa y su último estado oculto se convierte en el <strong>vector de contexto</strong> \(\mathbf{c}\); un <strong>decodificador</strong> parte de ese vector y genera la salida palabra por palabra. Durante el entrenamiento el decodificador recibe la palabra correcta anterior (<em>teacher forcing</em>); al generar, recibe la que él mismo predijo.</p>
+<p>El punto débil es evidente: toda la información de la oración, sea de 5 o de 50 palabras, debe caber en un vector de tamaño fijo. Ese <strong>cuello de botella</strong> hace que la calidad caiga con la longitud de la entrada. La solución, la <strong>atención</strong>, permite al decodificador consultar todos los estados del codificador en cada paso; es el tema del cuaderno 2.4.</p>
+</div>
+
+<div class="vids one"><figure class="vid"><video controls preload="none" playsinline poster="videos/2-3-2-seq2seq-y-el-cuello-de-botella.jpg"><source src="videos/2-3-2-seq2seq-y-el-cuello-de-botella.mp4" type="video/mp4"><track kind="subtitles" srclang="es" label="Español" src="videos/2-3-2-seq2seq-y-el-cuello-de-botella.vtt" default></video><figcaption><span><b>Video</b> · Seq2seq y el cuello de botella</span><span class="t">0:57</span></figcaption></figure></div>
+<figure class="fig" id="fe">
+<div class="fig-h"><b>El cuello de botella del vector de contexto</b><span>Escribe una oración para ver cómo fluye por el modelo</span></div>
+<div class="fig-b">
+<div class="stage" id="e-stage" style="display:grid;grid-template-rows:minmax(0,1fr) minmax(0,190px);min-height:520px">
+<div style="position:relative"><svg id="e-svg" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Diagrama codificador-decodificador"></svg></div>
+<div style="position:relative;border-top:1px solid var(--rule)"><svg id="e-res" style="position:absolute;inset:0;width:100%;height:100%" aria-label="Resultados medidos según la longitud"></svg></div>
+</div>
+<div class="ctl">
+<label>Oración de entrada<input type="text" id="e-txt" value="el gato duerme en la casa" maxlength="80" style="font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px"></label>
+<label class="chk"><input type="checkbox" id="e-att"> Con atención (cuaderno 2.4)</label>
+<div class="readout full" id="e-out" aria-live="polite"></div>
+</div>
+</div>
+<figcaption class="cap"><span class="key"><i style="background:var(--pru)"></i>Dígitos correctos</span><span class="key"><i style="background:var(--car)"></i>Secuencias perfectas</span>Arriba, un diagrama (no un modelo entrenado). Abajo, resultados reales de la celda «Seq2seq y cuello de botella» de este cuaderno en nuestra ejecución: un seq2seq LSTM de 64 unidades que debe invertir secuencias de dígitos, entrenado 8 épocas con 20 000 ejemplos. Con otra semilla los valores cambian ligeramente.</figcaption>
+</figure>
+<div class="code"><div class="code-h"><div class="tabs" role="tablist"></div><button type="button" class="ghost cp">Copiar</button></div><pre data-tab="NumPy: gradiente en el tiempo"><code class="language-python">import numpy as np
+
+def norma_gradiente(rho, T=50, n=16, semilla=0):
+    &quot;&quot;&quot;‖∂h_T/∂h_t‖ en una RNN h_t = tanh(W h_{t-1} + U x_t) con radio espectral rho.&quot;&quot;&quot;
+    r = np.random.default_rng(semilla)
+    W = r.normal(size=(n, n)); W *= rho / np.max(np.abs(np.linalg.eigvals(W)))
+    U = r.normal(size=(n, n)) * 0.5
+    h = np.zeros(n); hs = []
+    for t in range(T):
+        h = np.tanh(W @ h + U @ r.normal(size=n)); hs.append(h)
+    J = np.eye(n); normas = [1.0]
+    for t in range(T - 1, 0, -1):
+        J = J @ (np.diag(1 - hs[t] ** 2) @ W)        # regla de la cadena hacia atrás en el tiempo
+        normas.append(np.linalg.norm(J, 2))
+    return normas[::-1]
+
+for rho in [0.5, 0.9, 1.2, 1.8]:
+    g = norma_gradiente(rho)
+    print(f&quot;ρ = {rho}:  1 paso atrás {g[-2]:.2f}   10 pasos {g[-11]:.1e}   25 pasos {g[-26]:.1e}   49 pasos {g[0]:.1e}&quot;)</code></pre><pre data-tab="Keras: SimpleRNN, LSTM y GRU"><code class="language-python">import time
+
+def modelo_rec(celda):
+    keras.utils.set_random_seed(0)
+    m = keras.Sequential([keras.Input(shape=(L,)), layers.Embedding(V_imdb, 32), celda(32), layers.Dense(1, activation=&quot;sigmoid&quot;)])
+    m.compile(optimizer=&quot;adam&quot;, loss=&quot;binary_crossentropy&quot;, metrics=[&quot;accuracy&quot;])
+    return m
+
+for nombre, celda in [(&quot;SimpleRNN&quot;, layers.SimpleRNN), (&quot;LSTM&quot;, layers.LSTM), (&quot;GRU&quot;, layers.GRU)]:
+    m = modelo_rec(celda)
+    n_rec = m.layers[1].count_params()
+    t0 = time.time()
+    m.fit(x_tr[:10000], y_tr[:10000], epochs=2, batch_size=128, verbose=0)
+    print(f&quot;{nombre:9s} parámetros de la capa recurrente: {n_rec:6,}   &quot;
+          f&quot;exactitud en prueba: {m.evaluate(x_te[:5000], y_te[:5000], verbose=0)[1]:.3f}   ({time.time() - t0:.0f} s)&quot;)</code></pre><pre data-tab="Seq2seq y cuello de botella"><code class="language-python">import numpy as np
+import keras
+from keras import layers
+
+def datos_invertir(n, T, semilla):
+    &quot;&quot;&quot;Tarea: leer una secuencia de dígitos y devolverla al revés.&quot;&quot;&quot;
+    r = np.random.default_rng(semilla)
+    X = r.integers(0, 10, (n, T))
+    return X, X[:, ::-1]
+
+def seq2seq_sin_atencion(T, h=64):
+    entrada = keras.Input(shape=(T,))
+    x = layers.Embedding(10, 16)(entrada)
+    contexto = layers.LSTM(h)(x)                        # TODA la secuencia comprimida en un vector de tamaño h
+    x = layers.RepeatVector(T)(contexto)                # el decodificador solo ve ese vector
+    x = layers.LSTM(h, return_sequences=True)(x)
+    salida = layers.Dense(10, activation=&quot;softmax&quot;)(x)
+    return keras.Model(entrada, salida)
+
+for T in [5, 10, 20, 30]:
+    keras.utils.set_random_seed(0)
+    X, Y = datos_invertir(20000, T, 0); Xv, Yv = datos_invertir(2000, T, 1)
+    m = seq2seq_sin_atencion(T)
+    m.compile(optimizer=keras.optimizers.Adam(3e-3), loss=&quot;sparse_categorical_crossentropy&quot;, metrics=[&quot;accuracy&quot;])
+    m.fit(X, Y, epochs=8, batch_size=128, verbose=0)
+    pred = m.predict(Xv, verbose=0).argmax(-1)
+    print(f&quot;longitud {T:2d}: dígitos correctos {np.mean(pred == Yv):.3f}   secuencias perfectas {np.mean((pred == Yv).all(1)):.3f}&quot;)</code></pre></div>
+</section>
+
+<section class="sec" id="claves">
+<h2>Ideas clave</h2>
+<div class="take read"><ul>
+<li>Un embedding es una fila de una matriz entrenable; palabras con contextos parecidos terminan con vectores parecidos (similitud coseno).</li>
+<li>Word2Vec aprende de una tarea predictiva con muestreo negativo; GloVe, de la matriz global de co-ocurrencias.</li>
+<li>Los embeddings estáticos dan un vector por palabra, sin importar el contexto.</li>
+<li>Una RNN comparte pesos en el tiempo; su gradiente es un producto de jacobianos que se desvanece o explota.</li>
+<li>LSTM y GRU usan compuertas y una actualización aditiva que preserva el gradiente.</li>
+<li>Seq2seq comprime toda la entrada en un vector de contexto fijo; ese cuello de botella motiva el mecanismo de atención.</li>
+</ul></div>
+</section>
+
+<section class="sec" id="ejercicios">
+<h2>Ejercicios</h2>
+<ol class="ex read">
+<li>Demuestra que multiplicar un vector one-hot por la matriz \(E\) devuelve la fila correspondiente. ¿Por qué Keras implementa <code>Embedding</code> como una búsqueda y no como un producto?<span class="lvl">Básico</span></li>
+<li>En el interactivo de Word2Vec, entrena con dimensión 2 y con dimensión 16. ¿Con cuál se separan mejor países y capitales? Explica por qué.<span class="lvl">Básico</span></li>
+<li>Agrega al corpus una plantilla nueva que mezcle animales y frutas (por ejemplo, «el {animal} come {fruta}») y vuelve a entrenar <code>skipgram</code>. ¿Qué pasa con los vecinos de «perro»?<span class="lvl">Intermedio</span></li>
+<li>Cuenta a mano los parámetros de SimpleRNN, LSTM y GRU con entrada de 32 y 32 unidades, y compara con lo que reporta Keras.<span class="lvl">Intermedio</span></li>
+<li>En el experimento seq2seq, aumenta las unidades a 256 para la longitud 20. ¿Desaparece el cuello de botella o solo se aleja?<span class="lvl">Intermedio</span></li>
+<li>Carga vectores preentrenados de fastText en español y evalúa tres analogías propias (por ejemplo, país–capital).<span class="lvl">Avanzado</span></li>
+</ol>
+</section>
+
+<section class="sec" id="refs">
+<h2>Referencias</h2>
+<ul class="refs read">
+<li>Goodfellow, I., Bengio, Y. y Courville, A. (2016). <em>Deep Learning</em>. MIT Press. Capítulo 10.</li>
+<li>Géron, A. (2022). <em>Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow</em> (3.ª ed.). Capítulos 15 y 16.</li>
+<li>Mikolov, T., Sutskever, I., Chen, K., Corrado, G. y Dean, J. (2013). Distributed representations of words and phrases and their compositionality. <em>NeurIPS</em>.</li>
+<li>Pennington, J., Socher, R. y Manning, C. (2014). GloVe: Global vectors for word representation. <em>EMNLP</em>.</li>
+<li>Hochreiter, S. y Schmidhuber, J. (1997). Long short-term memory. <em>Neural Computation</em>, 9(8), 1735–1780.</li>
+<li>Cho, K. et al. (2014). Learning phrase representations using RNN encoder–decoder for statistical machine translation. <em>EMNLP</em>.</li>
+<li>Sutskever, I., Vinyals, O. y Le, Q. V. (2014). Sequence to sequence learning with neural networks. <em>NeurIPS</em>.</li>
+<li>Zhang, A. et al. (2023). <em>Dive into Deep Learning</em>, capítulos 9, 10 y 15. <a href="https://d2l.ai">d2l.ai</a></li>
+</ul>
+</section>
+<footer class="foot"><a href="2-2.html">← 2.2 Transferencia de Aprendizaje</a><a href="2-4.html">2.4 Atención y Arquitectura Transformer →</a></footer></main>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="vendor/highlight.min.js"></script>
+<script src="assets/nb.js"></script>
+<script>
+{
+const { ctx, live, range, col, rgb, plot, fx, rng, randn } = NB;
+const $ = id => document.getElementById(id);
+const GREEN = 'rgb(46,125,70)';
+
+/* ---------- corpus sintético (mismas plantillas que el notebook) ---------- */
+const ANIM = ['perro', 'gato', 'caballo', 'conejo', 'burro'], FRUT = ['manzana', 'naranja', 'piña', 'pera', 'guayaba'];
+const PARES = [['ecuador', 'quito'], ['perú', 'lima'], ['colombia', 'bogotá'], ['chile', 'santiago'], ['venezuela', 'caracas'], ['uruguay', 'montevideo']];
+function corpus(n, seed) {
+  const r = rng(seed), pick = a => a[Math.floor(r() * a.length)];
+  const T = [
+    () => `el ${pick(ANIM)} come y duerme en la granja`, () => `mi ${pick(ANIM)} corre por el campo`, () => `el ${pick(ANIM)} es un animal tranquilo`,
+    () => `la ${pick(FRUT)} es una fruta dulce`, () => `compré una ${pick(FRUT)} madura en el mercado`, () => `el jugo de ${pick(FRUT)} es rico`,
+    () => { const p = pick(PARES); return `${p[0]} es un país y su capital es ${p[1]}`; }, () => `viajé a ${pick(PARES)[0]} en vacaciones`,
+    () => `${pick(PARES)[0]} es un país de sudamérica`, () => `vivo en ${pick(PARES)[1]} una ciudad grande`, () => `la ciudad de ${pick(PARES)[1]} tiene mucho tráfico`];
+  return Array.from({ length: n }, () => pick(T)().split(' '));
+}
+const FR = corpus(1500, 1), VOC = [...new Set(FR.flat())].sort(), IX = Object.fromEntries(VOC.map((w, i) => [w, i]));
+const SENT = FR.map(f => f.map(w => IX[w]));
+const GROUPS = [[ANIM, '--ink'], [FRUT, '--car'], [PARES.map(p => p[0]), '--pru'], [PARES.map(p => p[1]), GREEN]];
+const SHOW = GROUPS.flatMap(([ws, c]) => ws.map(w => [w, c]));
+
+/* ---------- A. Word2Vec en el navegador ---------- */
+{
+  const cv = $('fa').querySelector('canvas');
+  const dv = range('a-d', v => v), wv = range('a-w', v => v);
+  ['a-d', 'a-w'].forEach(id => $(id).addEventListener('change', () => { cancelAnimationFrame(raf); init(); for (let e = 0; e < EP; e++) epoch(); draw(); }));
+  const V = VOC.length, EP = 15, K = 5;
+  let W, C, d, ep = 0, loss = NaN, r, raf = 0, prevAxes = null;
+  const freq = new Float64Array(V); SENT.flat().forEach(i => freq[i]++);
+  const table = []; { const p = Array.from(freq, f => f ** 0.75), s = p.reduce((a, b) => a + b); p.forEach((q, i) => { for (let k = 0; k < Math.round(q / s * 5000); k++) table.push(i); }); }
+  function init() { d = dv(); r = rng(17); W = Array.from({ length: V }, () => Float64Array.from({ length: d }, () => randn(r) * 0.1)); C = Array.from({ length: V }, () => Float64Array.from({ length: d }, () => randn(r) * 0.1)); ep = 0; loss = NaN; prevAxes = null; }
+  function epoch() {
+    const win = wv(), eta = 0.05 * (1 - ep / EP) + 0.002, gw = new Float64Array(d); let L = 0, P = 0;
+    for (const s of SENT) for (let i = 0; i < s.length; i++) {
+      const c = s[i], wc = W[c];
+      for (let j = Math.max(0, i - win); j < Math.min(s.length, i + win + 1); j++) {
+        if (j === i) continue; gw.fill(0);
+        for (let k = 0; k <= K; k++) {
+          const o = k === 0 ? s[j] : table[Math.floor(r() * table.length)], lab = k === 0 ? 1 : 0, co = C[o];
+          let z = 0; for (let q = 0; q < d; q++) z += co[q] * wc[q];
+          const sg = 1 / (1 + Math.exp(-z)), g = sg - lab;
+          L -= lab ? Math.log(sg + 1e-9) : Math.log(1 - sg + 1e-9);
+          for (let q = 0; q < d; q++) { gw[q] += g * co[q]; co[q] -= eta * g * wc[q]; }
+        }
+        for (let q = 0; q < d; q++) wc[q] -= eta * gw[q];
+        P++;
+      }
+    }
+    ep++; loss = L / P;
+  }
+  const norm = v => Math.sqrt(v.reduce((a, b) => a + b * b, 0));
+  const cos = (a, b) => { let s = 0; for (let q = 0; q < a.length; q++) s += a[q] * b[q]; return s / (norm(a) * norm(b) + 1e-12); };
+  function pca(X) {
+    const n = X.length, mu = new Float64Array(d); X.forEach(x => x.forEach((v, q) => mu[q] += v / n));
+    const Z = X.map(x => x.map((v, q) => v - mu[q])), S = Array.from({ length: d }, () => new Float64Array(d));
+    Z.forEach(z => { for (let a = 0; a < d; a++) for (let b = 0; b < d; b++) S[a][b] += z[a] * z[b]; });
+    const axes = [];
+    for (let k = 0; k < Math.min(2, d); k++) {
+      let v = Float64Array.from({ length: d }, (_, q) => Math.sin(q * 1.7 + k + 1));
+      for (let it = 0; it < 80; it++) { const nv = new Float64Array(d); for (let a = 0; a < d; a++) for (let b = 0; b < d; b++) nv[a] += S[a][b] * v[b]; axes.forEach(u => { const p = nv.reduce((s, x, q) => s + x * u[q], 0); nv.forEach((_, q) => nv[q] -= p * u[q]); }); const m = norm(nv) || 1; v = nv.map(x => x / m); }
+      if (prevAxes && prevAxes[k] && v.reduce((s, x, q) => s + x * prevAxes[k][q], 0) < 0) v = v.map(x => -x);
+      axes.push(v);
+    }
+    prevAxes = axes;
+    return Z.map(z => axes.map(u => z.reduce((s, x, q) => s + x * u[q], 0)));
+  }
+  function draw() {
+    const { g, W: Wd, H } = ctx(cv), pts = pca(SHOW.map(([w]) => W[IX[w]]));
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1] || 0), pad = 46;
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const X = v => pad + 40 + (v - x0) / (x1 - x0 || 1) * (Wd - 2 * pad - 120), Y = v => H - pad - 30 - (v - y0) / (y1 - y0 || 1) * (H - 2 * pad - 80);
+    g.fillStyle = col('--bg'); g.fillRect(0, 0, Wd, H);
+    g.strokeStyle = col('--rule'); g.lineWidth = 1; g.strokeRect(8.5, 8.5, Wd - 17, H - 17);
+    g.font = '13px Literata, Georgia, serif';
+    const boxes = [], P = SHOW.map(([w, c], i) => ({ w, color: c.startsWith('--') ? col(c) : c, x: X(xs[i]), y: Y(ys[i]) }));
+    P.forEach(p => { g.beginPath(); g.arc(p.x, p.y, 5, 0, 7); g.fillStyle = p.color; g.fill(); boxes.push([p.x - 5, p.y - 5, p.x + 5, p.y + 5]); });
+    const hit = b => boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    P.forEach(p => {
+      const tw = g.measureText(p.w).width + 4, th = 15; let placed = null;
+      for (let k = 0; k < 40 && !placed; k++) {
+        const ring = 8 + Math.floor(k / 8) * 14, a = (k % 8) / 8 * 2 * Math.PI, ox = Math.cos(a) * ring, oy = Math.sin(a) * ring;
+        const lx = ox >= 0 ? p.x + ox : p.x + ox - tw, ly = p.y + oy - th / 2, b = [lx, ly, lx + tw, ly + th];
+        if (b[0] > 10 && b[2] < Wd - 10 && b[1] > 34 && b[3] < H - 10 && !hit(b)) placed = b;
+      }
+      if (!placed) placed = [p.x + 8, p.y - 7, p.x + 8 + tw, p.y + 8];
+      boxes.push(placed);
+      const cx = Math.max(placed[0], Math.min(p.x, placed[2])), cy = Math.max(placed[1], Math.min(p.y, placed[3]));
+      if (Math.hypot(cx - p.x, cy - p.y) > 12) { g.strokeStyle = p.color; g.globalAlpha = .5; g.lineWidth = 1; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(cx, cy); g.stroke(); g.globalAlpha = 1; }
+      g.fillStyle = p.color; g.fillText(p.w, placed[0] + 2, placed[3] - 3);
+    });
+    g.fillStyle = col('--mute'); g.font = '12px Literata, Georgia, serif'; g.fillText(`época ${ep} de ${EP}`, 16, 28);
+    const q = $('a-q').value, wq = W[IX[q]];
+    const nb = VOC.filter(w => w !== q).map(w => [w, cos(wq, W[IX[w]])]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    $('a-out').innerHTML = `Época ${ep} · pérdida ${isNaN(loss) ? '—' : fx(loss, 3)}<br><br>Más parecidas a «${q}» (coseno):<br>` + nb.map(([w, s]) => `${w} <b>${fx(s, 2)}</b>`).join('<br>');
+  }
+  function animate() { epoch(); draw(); if (ep < EP) raf = requestAnimationFrame(animate); else { $('a-run').disabled = false; } }
+  $('a-q').innerHTML = SHOW.map(([w]) => `<option${w === 'quito' ? ' selected' : ''}>${w}</option>`).join('');
+  $('a-q').addEventListener('change', draw);
+  $('a-run').addEventListener('click', () => { cancelAnimationFrame(raf); init(); $('a-run').disabled = true; draw(); raf = requestAnimationFrame(animate); });
+  $('a-rst').addEventListener('click', () => { cancelAnimationFrame(raf); init(); draw(); $('a-run').disabled = false; });
+  init(); for (let e = 0; e < EP; e++) epoch();
+  live($('fa').querySelector('.stage'), draw);
+}
+
+/* ---------- B. Co-ocurrencias ---------- */
+{
+  const svg = $('b-svg');
+  const rows = ['perro', 'gato', 'caballo', 'manzana', 'naranja', 'piña', 'ecuador', 'perú', 'colombia', 'quito', 'lima', 'bogotá'];
+  const cols = ['come', 'granja', 'animal', 'corre', 'fruta', 'dulce', 'jugo', 'mercado', 'país', 'sudamérica', 'viajé', 'capital', 'ciudad', 'vivo', 'tráfico'];
+  const M = rows.map(() => new Array(cols.length).fill(0)), RI = Object.fromEntries(rows.map((w, i) => [w, i])), CI = Object.fromEntries(cols.map((w, i) => [w, i]));
+  for (const f of FR) for (let i = 0; i < f.length; i++) if (f[i] in RI) for (let j = Math.max(0, i - 2); j < Math.min(f.length, i + 3); j++) if (j !== i && f[j] in CI) M[RI[f[i]]][CI[f[j]]]++;
+  const mx = Math.log1p(Math.max(...M.flat()));
+  function draw() {
+    const W = svg.clientWidth || 700, L = 86, T = 92, cs = Math.max(16, Math.min(40, (W - L - 10) / cols.length)), H = T + rows.length * cs + 10;
+    svg.setAttribute('height', H); svg.style.height = H + 'px';
+    const ink = col('--ink'), mute = col('--mute'), b = rgb('--bg'), c = rgb('--car');
+    let s = '';
+    cols.forEach((w, j) => s += `<text transform="translate(${L + j * cs + cs / 2 + 4},${T - 6}) rotate(-55)" font-size="12" fill="${ink}">${w}</text>`);
+    rows.forEach((w, i) => {
+      const gi = i < 3 ? '--ink' : i < 6 ? '--car' : i < 9 ? '--pru' : null;
+      s += `<text x="${L - 8}" y="${T + i * cs + cs / 2 + 4}" text-anchor="end" font-size="13" fill="${gi ? col(gi) : GREEN}" font-weight="600">${w}</text>`;
+      M[i].forEach((v, j) => { const a = Math.log1p(v) / mx * 0.9; s += `<rect x="${L + j * cs + 1}" y="${T + i * cs + 1}" width="${cs - 2}" height="${cs - 2}" fill="rgb(${b.map((q, k) => Math.round(q + (c[k] - q) * a)).join(',')})"/>`; if (cs >= 30 && v) s += `<text x="${L + j * cs + cs / 2}" y="${T + i * cs + cs / 2 + 4}" text-anchor="middle" font-size="11" fill="${a > 0.55 ? col('--bg') : mute}">${v}</text>`; });
+    });
+    svg.innerHTML = s;
+  }
+  live($('fb').querySelector('.stage'), draw);
+}
+
+/* ---------- C. Gradiente en el tiempo ---------- */
+{
+  const svg = $('c-svg'), n = 16, T = 60;
+  const rv = range('c-r', v => fx(v, 2), () => draw()), fv = range('c-f', v => fx(v, 3), () => draw());
+  let seed = 4;
+  function orth(r) { const Q = []; for (let k = 0; k < n; k++) { let v = Array.from({ length: n }, () => randn(r)); for (const u of Q) { const p = v.reduce((s, x, q) => s + x * u[q], 0); v = v.map((x, q) => x - p * u[q]); } const m = Math.hypot(...v); Q.push(v.map(x => x / m)); } return Q; }
+  function draw() {
+    const r = rng(seed), Q = orth(r), rho = rv(), Wm = Q.map(row => row.map(v => v * rho)), U = Array.from({ length: n }, () => Array.from({ length: n }, () => randn(r) * 0.5 / Math.sqrt(n)));
+    let h = new Array(n).fill(0); const H = [];
+    for (let t = 0; t < T; t++) { const x = Array.from({ length: n }, () => randn(r)); h = h.map((_, i) => Math.tanh(Wm[i].reduce((s, w, j) => s + w * h[j], 0) + U[i].reduce((s, u, j) => s + u * x[j], 0))); H.push(h); }
+    const acc = new Float64Array(T);
+    for (let k = 0; k < 8; k++) {
+      let dlt = Array.from({ length: n }, () => randn(r)); const n0 = Math.hypot(...dlt); acc[0] += 0;
+      for (let s = 1; s < T; s++) { const hk = H[T - s]; const g = dlt.map((v, i) => v * (1 - hk[i] * hk[i])); dlt = Array.from({ length: n }, (_, j) => g.reduce((a, v, i) => a + Wm[i][j] * v, 0)); acc[s] += Math.log10(Math.max(Math.hypot(...dlt) / n0, 1e-300)) / 8; }
+    }
+    const rnn = Array.from(acc, (v, s) => [s, 10 ** v]);
+    let p = 1; const lstm = [[0, 1]]; for (let s = 1; s < T; s++) { p *= Math.min(1, Math.max(0, fv() + 0.02 * randn(r))); lstm.push([s, Math.max(p, 1e-300)]); }
+    const lo = Math.max(1e-30, Math.min(...rnn.map(q => q[1]), ...lstm.map(q => q[1])) / 3), hi = Math.max(10, ...rnn.map(q => q[1])) * 3;
+    plot(svg, { x: [0, T - 1], y: [lo, hi], logy: true, xl: 'pasos hacia atrás en el tiempo', series: [{ pts: rnn, color: col('--ink') }, { pts: lstm, color: col('--car'), w: 2.6 }], hlines: [{ y: 1, color: col('--mute') }] });
+    const e = v => v < 1e-3 || v > 1e3 ? v.toExponential(1).replace('-', '−') : fx(v, 3);
+    $('c-out').innerHTML = `A 10 pasos: RNN <b>${e(rnn[10][1])}</b> · LSTM <b>${e(lstm[10][1])}</b><br>A 30 pasos: RNN <b>${e(rnn[30][1])}</b> · LSTM <b>${e(lstm[30][1])}</b><br>A 59 pasos: RNN <b>${e(rnn[59][1])}</b> · LSTM <b>${e(lstm[59][1])}</b>`;
+  }
+  $('c-new').addEventListener('click', () => { seed++; draw(); });
+  live($('fc').querySelector('.stage'), draw);
+}
+
+/* ---------- D. Celda LSTM ---------- */
+{
+  const svg = $('d-svg'), VW = 660, VH = 380;
+  const ids = ['d-c', 'd-f', 'd-i', 'd-g', 'd-o'], get = {};
+  ids.forEach(id => get[id] = range(id, v => fx(v, 2), () => draw()));
+  svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  function draw() {
+    const cp = get['d-c'](), f = get['d-f'](), i = get['d-i'](), gg = get['d-g'](), o = get['d-o']();
+    const fc = f * cp, ig = i * gg, c = fc + ig, tc = Math.tanh(c), h = o * tc;
+    const ink = col('--ink'), mute = col('--mute'), car = col('--car'), pru = col('--pru'), bg = col('--bg'), soft = col('--soft');
+    const wd = v => 1.5 + Math.min(1, Math.abs(v) / 2) * 9;
+    const line = (pts, v, color = ink) => `<path d="${pts.map((p, k) => (k ? 'L' : 'M') + p[0] + ' ' + p[1]).join('')}" fill="none" stroke="${color}" stroke-width="${wd(v)}" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
+    const lab = (x, y, t, color = ink, anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="14" fill="${color}" paint-order="stroke" stroke="${bg}" stroke-width="4">${t}</text>`;
+    const op = (x, y, t) => `<circle cx="${x}" cy="${y}" r="17" fill="${bg}" stroke="${ink}" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-size="18" font-weight="700" fill="${ink}">${t}</text>`;
+    const gate = (x, y, t, v, color) => `<rect x="${x - 30}" y="${y - 20}" width="60" height="40" rx="8" fill="${color}"/><text x="${x}" y="${y - 1}" text-anchor="middle" font-size="14" font-weight="700" fill="${bg}">${t}</text><text x="${x}" y="${y + 14}" text-anchor="middle" font-size="12" fill="${bg}">${fx(v, 2)}</text>`;
+    let s = `<rect x="70" y="30" width="520" height="300" rx="16" fill="${soft}"/>`;
+    s += line([[20, 70], [173, 70]], cp, pru) + line([[207, 70], [323, 70]], fc, pru) + line([[357, 70], [640, 70]], c, pru);
+    s += line([[190, 280], [190, 87]], f, mute) + line([[290, 280], [290, 200], [323, 200]], i, mute) + line([[390, 280], [390, 200], [357, 200]], gg, mute) + line([[340, 183], [340, 87]], ig, ink);
+    s += line([[470, 70], [470, 118]], c, pru) + line([[470, 152], [470, 213]], tc, ink) + line([[470, 280], [470, 247]], o, mute) + line([[487, 230], [640, 230]], h, car);
+    s += `<path d="M60 345 L470 345" stroke="${mute}" stroke-width="2"/>` + [190, 290, 390, 470].map(x => `<path d="M${x} 345 L${x} 302" stroke="${mute}" stroke-width="2"/>`).join('');
+    s += op(190, 70, '×') + op(340, 70, '+') + op(340, 200, '×') + op(470, 230, '×');
+    s += `<rect x="440" y="118" width="60" height="34" rx="8" fill="${bg}" stroke="${ink}" stroke-width="2"/><text x="470" y="140" text-anchor="middle" font-size="14" fill="${ink}">tanh</text>`;
+    s += gate(190, 280, 'f  σ', f, mute) + gate(290, 280, 'i  σ', i, mute) + gate(390, 280, 'g  tanh', gg, ink) + gate(470, 280, 'o  σ', o, mute);
+    s += lab(24, 58, `cₜ₋₁ = ${fx(cp, 2)}`, pru, 'start') + lab(265, 58, `f·c = ${fx(fc, 2)}`, pru) + lab(560, 58, `cₜ = ${fx(c, 2)}`, pru) + lab(350, 140, `i·g = ${fx(ig, 2)}`, ink, 'start');
+    s += lab(510, 190, `tanh(cₜ) = ${fx(tc, 2)}`, ink, 'start') + lab(560, 220, `hₜ = ${fx(h, 2)}`, car) + lab(66, 368, '[hₜ₋₁, xₜ]', mute, 'start');
+    svg.innerHTML = s;
+    $('d-out').innerHTML = `c<sub>t</sub> = ${fx(f, 2)}·${fx(cp, 2)} + ${fx(i, 2)}·${fx(gg, 2)} = <b>${fx(c, 3)}</b><br>h<sub>t</sub> = ${fx(o, 2)}·tanh(${fx(c, 2)}) = <b>${fx(h, 3)}</b>` + (f > 0.95 && i < 0.1 ? '<br>La celda conserva casi intacta su memoria.' : f < 0.2 ? '<br>La celda olvida lo anterior.' : '');
+  }
+  live($('fd').querySelector('.stage'), draw);
+}
+
+/* ---------- E. Seq2seq y cuello de botella ---------- */
+{
+  const svg = $('e-svg'), res = $('e-res');
+  const RES = [[5, 0.998, 0.990], [10, 0.897, 0.362], [20, 0.539, 0.0], [30, 0.402, 0.0]];
+  function draw() {
+    let toks = $('e-txt').value.trim().split(/\s+/).filter(Boolean).slice(0, 12); if (!toks.length) toks = ['…'];
+    const att = $('e-att').checked, W = svg.clientWidth, H = svg.clientHeight, n = toks.length, narrow = W < 560;
+    const ink = col('--ink'), mute = col('--mute'), car = col('--car'), pru = col('--pru'), bg = col('--bg'), rule = col('--rule');
+    const half = narrow ? W : W * 0.5, bw = Math.min(64, (half - 40) / n - 6), ex = k => 20 + k * (bw + 6) + bw / 2;
+    const encY = narrow ? H * 0.2 : H * 0.62, tokY = encY + (narrow ? 34 : 52), cx = narrow ? W - 34 : half + 4, cy = narrow ? H * 0.47 : encY;
+    const decY = narrow ? H * 0.74 : H * 0.3, dx = k => (narrow ? 20 : half + 46) + k * (bw + 6) + bw / 2, decTok = narrow ? decY + 34 : decY - 46;
+    const esc = t => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let s = `<text x="20" y="${encY - 34}" font-size="13" font-weight="600" fill="${ink}">Codificador</text><text x="${narrow ? dx(0) + 12 : dx(0) - bw / 2}" y="${narrow ? decY - 26 : decTok - 22}" font-size="13" font-weight="600" fill="${ink}">Decodificador</text>`;
+    if (att) toks.forEach((_, i) => toks.forEach((__, j) => { s += `<line x1="${ex(i)}" y1="${encY - 14}" x2="${dx(j)}" y2="${decY + 14}" stroke="${car}" stroke-opacity=".18" stroke-width="1.2"/>`; }));
+    toks.forEach((t, k) => {
+      if (k) s += `<line x1="${ex(k - 1) + 14}" y1="${encY}" x2="${ex(k) - 14}" y2="${encY}" stroke="${mute}" stroke-width="2"/>`;
+      s += `<line x1="${ex(k)}" y1="${tokY - 12}" x2="${ex(k)}" y2="${encY + 14}" stroke="${mute}" stroke-width="1.5"/><circle cx="${ex(k)}" cy="${encY}" r="14" fill="${pru}"/><text x="${ex(k)}" y="${tokY + 2}" text-anchor="middle" font-size="${bw < 40 ? 10 : 12}" fill="${ink}">${esc(t.slice(0, 10))}</text>`;
+    });
+    s += narrow ? `<path d="M${ex(n - 1) + 14} ${encY} C ${cx} ${encY}, ${cx} ${encY}, ${cx} ${cy - 20}" fill="none" stroke="${ink}" stroke-width="${att ? 1.5 : 4}"/>`
+      : `<path d="M${ex(n - 1) + 14} ${encY} C ${cx - 30} ${encY}, ${cx - 30} ${cy}, ${cx - 20} ${cy}" fill="none" stroke="${ink}" stroke-width="${att ? 1.5 : 4}"/>`;
+    s += `<rect x="${cx - 20}" y="${cy - 20}" width="40" height="40" rx="6" fill="${att ? bg : car}" stroke="${car}" stroke-width="2"/><text x="${cx}" y="${cy + 6}" text-anchor="middle" font-size="17" font-weight="700" fill="${att ? car : bg}">c</text>`;
+    s += narrow ? `<path d="M${cx - 20} ${cy} L${dx(0)} ${cy} L${dx(0)} ${decY - 14}" fill="none" stroke="${ink}" stroke-width="${att ? 1.5 : 4}"/>`
+      : `<path d="M${cx + 20} ${cy} C ${dx(0)} ${cy}, ${dx(0)} ${decY + 40}, ${dx(0)} ${decY + 14}" fill="none" stroke="${ink}" stroke-width="${att ? 1.5 : 4}"/>`;
+    toks.forEach((_, k) => {
+      if (k) s += `<line x1="${dx(k - 1) + 14}" y1="${decY}" x2="${dx(k) - 14}" y2="${decY}" stroke="${mute}" stroke-width="2"/>`;
+      s += `<circle cx="${dx(k)}" cy="${decY}" r="14" fill="${ink}"/><line x1="${dx(k)}" y1="${narrow ? decY + 14 : decY - 14}" x2="${dx(k)}" y2="${narrow ? decTok - 12 : decTok + 6}" stroke="${mute}" stroke-width="1.5"/><text x="${dx(k)}" y="${decTok}" text-anchor="middle" font-size="12" fill="${ink}">y${k + 1}</text>`;
+    });
+    svg.innerHTML = s;
+    $('e-out').innerHTML = att ? `Con atención, en cada paso el decodificador combina los <b>${n}</b> estados del codificador con pesos propios. Ya no depende de un solo vector.` : `Las <b>${n}</b> palabras pasan por un único vector <b>c</b> de tamaño fijo (64 números en el experimento). Cuanto más larga la oración, más información debe comprimirse ahí.`;
+    // resultados medidos
+    const RW = res.clientWidth, RH = res.clientHeight, m = { l: 40, r: 10, t: 26, b: 30 }, gw = (RW - m.l - m.r) / RES.length, Y = v => m.t + (1 - v) * (RH - m.t - m.b);
+    let t = `<text x="${m.l}" y="16" font-size="13" font-weight="600" fill="${ink}">Resultado medido: invertir secuencias de dígitos sin atención</text>`;
+    for (const v of [0, 0.5, 1]) t += `<line x1="${m.l}" x2="${RW - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${rule}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="${mute}">${v * 100}%</text>`;
+    RES.forEach(([L, dig, per], k) => {
+      const x = m.l + k * gw + gw * 0.18, bw2 = gw * 0.3;
+      t += `<rect x="${x}" y="${Y(dig)}" width="${bw2}" height="${Y(0) - Y(dig)}" fill="${pru}"/><rect x="${x + bw2 + 3}" y="${Y(per)}" width="${bw2}" height="${Math.max(1, Y(0) - Y(per))}" fill="${car}"/>`;
+      t += `<text x="${x + bw2}" y="${RH - 10}" text-anchor="middle" font-size="12" fill="${ink}">longitud ${L}</text>`;
+    });
+    res.innerHTML = RW < 520 ? t.replace('Resultado medido: invertir secuencias de dígitos sin atención', 'Resultado medido sin atención') : t;
+  }
+  $('e-txt').addEventListener('input', draw); $('e-att').addEventListener('change', draw);
+  live($('e-stage'), draw);
+}
+}
+
+</script>
+</body>
+</html>

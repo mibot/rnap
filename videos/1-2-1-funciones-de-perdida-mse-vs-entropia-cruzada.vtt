@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:10.820
+La función de pérdida mide qué tan mal predice la red. En regresión se usa el error cuadrático medio: el promedio de los errores al cuadrado.
+
+2
+00:00:11.167 --> 00:00:24.820
+En clasificación, la red da una probabilidad p a la clase correcta. La entropía cruzada es menos el logaritmo de p. Comparémosla con el error cuadrático sobre esa misma probabilidad.
+
+3
+00:00:25.167 --> 00:00:40.167
+Si p es cercana a uno, las dos valen casi cero. Pero si la red está segura y se equivoca, con p igual a cero coma cero uno, el error cuadrático vale como mucho uno, mientras la entropía cruzada vale cuatro coma seis.
+
+4
+00:00:40.500 --> 00:00:54.757
+Lo que mueve el aprendizaje es el gradiente. Con salida sigmoide, el gradiente del error cuadrático casi desaparece justo cuando la red se equivoca con seguridad. El de la entropía cruzada se mantiene cerca de uno.
+
+5
+00:00:55.100 --> 00:01:02.855
+Por eso se usa error cuadrático para regresión, y entropía cruzada para clasificación, junto con sigmoide o softmax.

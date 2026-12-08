@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:11.583
+Una red recurrente procesa secuencias, como texto o series de tiempo, un elemento a la vez. En cada paso combina la entrada actual con un estado oculto que resume lo que ha visto antes.
+
+2
+00:00:11.633 --> 00:00:24.316
+Si la desenrollamos en el tiempo, se ve así: la primera celda recibe equis uno y produce el estado hache uno. Ese estado pasa a la siguiente celda junto con equis dos, y así sucesivamente.
+
+3
+00:00:24.366 --> 00:00:32.725
+Importante: todas las celdas son la misma red, con los mismos pesos, aplicada en cada paso de tiempo.
+
+4
+00:00:32.800 --> 00:00:52.483
+Para entrenarla usamos backpropagation a través del tiempo. El error del último paso viaja hacia atrás, y en cada paso el gradiente se multiplica por un factor. Si ese factor es menor que uno, el gradiente se encoge: cero punto cuatro, cero punto dieciséis, y en cinco pasos ya es casi cero.
+
+5
+00:00:52.533 --> 00:01:11.295
+Consecuencia: los primeros pasos casi no aprenden, y la red olvida las dependencias largas. Este es el problema del desvanecimiento del gradiente, y es la razón por la que existen LSTM y GRU, que usan compuertas para controlar qué información se conserva.

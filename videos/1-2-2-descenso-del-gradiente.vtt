@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:11.416
+El descenso del gradiente es la forma en que una red aprende. En cada paso, el peso se mueve en dirección contraria a la pendiente de la pérdida, multiplicada por la tasa de aprendizaje, eta.
+
+2
+00:00:11.466 --> 00:00:22.616
+Con una tasa pequeña, de cero punto uno, cada paso es corto. Avanza en la dirección correcta, pero necesita muchas iteraciones para llegar al mínimo.
+
+3
+00:00:22.666 --> 00:00:29.864
+Con cero punto cuarenta y cinco, los pasos son más largos. En pocas iteraciones llega muy cerca del mínimo.
+
+4
+00:00:30.666 --> 00:00:41.394
+Pero si la tasa es demasiado grande, cada paso se pasa del mínimo y cae más lejos que antes. La pérdida crece en vez de bajar: el entrenamiento diverge.
+
+5
+00:00:42.166 --> 00:00:47.282
+Elegir la tasa de aprendizaje es uno de los ajustes más importantes al entrenar una red.

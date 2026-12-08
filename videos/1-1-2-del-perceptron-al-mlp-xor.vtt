@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:11.842
+Un perceptrón traza una sola recta para separar dos clases. Con AND funciona: una recta deja el punto uno-uno de un lado y los demás del otro.
+
+2
+00:00:12.167 --> 00:00:28.003
+Con XOR no. Los puntos cero-uno y uno-cero son de una clase, y cero-cero y uno-uno de la otra. Ninguna recta los separa; Minsky y Papert lo señalaron en mil novecientos sesenta y nueve.
+
+3
+00:00:28.333 --> 00:00:39.711
+La solución es añadir una capa oculta. Una neurona detecta OR: al menos una entrada encendida. Otra detecta AND: las dos encendidas.
+
+4
+00:00:40.033 --> 00:00:50.715
+En el espacio de esas dos neuronas, los puntos se mueven. Cero-uno y uno-cero caen en el mismo lugar, y ahora una recta sí separa las clases.
+
+5
+00:00:51.033 --> 00:01:07.148
+La neurona de salida calcula OR, pero no AND: eso es XOR. Cada capa oculta transforma el espacio hasta que el problema se vuelve lineal; por eso una red con capas ocultas puede aprender fronteras tan complejas.

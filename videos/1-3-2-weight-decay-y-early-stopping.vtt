@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:13.607
+Un modelo con muchos parámetros puede memorizar el ruido. Ajustemos un polinomio de grado quince a veinte puntos con descenso del gradiente, y miremos dos curvas: entrenamiento y validación.
+
+2
+00:00:13.933 --> 00:00:30.234
+La pérdida de entrenamiento baja siempre. La de validación baja hasta la época noventa y seis y luego sube: desde ahí, el modelo aprende el ruido. Compara el ajuste en la época noventa y seis con el de la época veinte mil.
+
+3
+00:00:30.567 --> 00:00:43.756
+Early stopping es quedarse con ese mínimo: se guarda el modelo con la mejor pérdida de validación, y se detiene el entrenamiento si no mejora durante cierto número de épocas, la paciencia.
+
+4
+00:00:44.100 --> 00:00:59.193
+Weight decay ataca la causa: suma a la pérdida lambda por la suma de los pesos al cuadrado. En cada paso, los pesos se encogen un poco, y el modelo ya no puede usar coeficientes grandes para perseguir el ruido.
+
+5
+00:00:59.533 --> 00:01:14.859
+Con lambda igual a cero coma cero uno, la validación ya no sube: termina en cero coma cero cinco, en lugar de cero coma cuarenta y siete. Las dos técnicas se suelen combinar, junto con dropout.

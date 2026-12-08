@@ -276,7 +276,19 @@ window.NB = (() => {
     });
   }
 
+  /* Subtítulos: el visor de Claude no sirve .vtt, así que se cargan desde JSON y se pasan como blob */
+  function setupSubs() {
+    document.querySelectorAll('track[data-subs]').forEach(async t => {
+      try {
+        const d = await (await fetch(t.dataset.subs)).json();
+        t.src = URL.createObjectURL(new Blob([d.vtt], { type: 'text/vtt' }));
+        if (t.default && t.track) t.track.mode = 'showing';
+      } catch (e) {}
+    });
+  }
+
   function boot() {
+    setupSubs();
     setupCode();
     try { if (window.hljs) document.querySelectorAll('pre code').forEach(c => hljs.highlightElement(c)); } catch (e) {}
     try { if (window.renderMathInElement) renderMathInElement(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false }], throwOnError: false }); } catch (e) {}

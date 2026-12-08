@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:13.700
+Durante el entrenamiento, cada neurona produce activaciones con escalas muy distintas, y esas escalas cambian cada vez que cambian los pesos de las capas anteriores. Eso hace el entrenamiento más delicado.
+
+2
+00:00:14.033 --> 00:00:23.832
+Batch Normalization normaliza cada neurona con las estadísticas del mini-lote: le resta la media y la divide por la desviación estándar.
+
+3
+00:00:24.167 --> 00:00:36.009
+Ahora ambas tienen media cero y desviación uno. Pero forzar eso podría limitar a la red, así que se añaden dos parámetros que se aprenden: gamma escala y beta desplaza.
+
+4
+00:00:36.333 --> 00:00:49.801
+En inferencia puede no haber mini-lote, así que se usan promedios móviles de la media y la varianza, guardados durante el entrenamiento. Por eso, igual que con dropout, hay que llamar a model punto eval.
+
+5
+00:00:50.133 --> 00:01:04.855
+En la práctica, permite tasas de aprendizaje más altas y un entrenamiento más estable. Los Transformers usan una variante, Layer Normalization, que normaliza cada ejemplo por separado en vez de usar el lote.

@@ -1,0 +1,17 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:10.283
+Comparemos tres optimizadores sobre una función con forma de valle alargado: muy empinada en una dirección y casi plana en la otra. Es un caso común en redes reales.
+
+2
+00:00:10.333 --> 00:00:15.150
+Los tres parten del mismo punto. El mínimo es la estrella del centro.
+
+3
+00:00:15.200 --> 00:00:36.702
+SGD, en rojo, rebota de un lado a otro del valle y avanza despacio hacia el centro. Momentum, en verde, acumula velocidad en la dirección consistente y amortigua los rebotes. Adam, en amarillo, ajusta el tamaño del paso para cada parámetro por separado, y avanza de forma más directa.
+
+4
+00:00:37.100 --> 00:00:44.650
+Por eso Adam suele ser el punto de partida en la práctica, aunque SGD con momentum bien ajustado a veces generaliza mejor.

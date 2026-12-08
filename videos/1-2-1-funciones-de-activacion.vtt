@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.516
+Las funciones de activación le dan a la red su capacidad de modelar relaciones no lineales. Comparemos las tres más usadas.
+
+2
+00:00:07.566 --> 00:00:22.350
+La sigmoide comprime todo entre cero y uno. Fíjate en su derivada, la línea punteada: nunca pasa de cero punto veinticinco, y en los extremos es casi cero. Por eso, en redes profundas, el gradiente se va apagando.
+
+3
+00:00:22.400 --> 00:00:32.683
+La tangente hiperbólica tiene la misma forma, pero va de menos uno a uno y está centrada en cero. Su derivada llega a uno en el centro, aunque también se satura en los extremos.
+
+4
+00:00:32.733 --> 00:00:46.616
+ReLU es la más simple: deja pasar los valores positivos y convierte los negativos en cero. Para valores positivos su derivada es uno, así que el gradiente no se apaga. Por eso es la opción por defecto en las capas ocultas.
+
+5
+00:00:46.666 --> 00:00:54.183
+En la capa de salida, en cambio, se elige según la tarea: sigmoide para clasificación binaria y softmax para varias clases.

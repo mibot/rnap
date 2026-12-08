@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:13.700
+Una neurona calcula una suma ponderada y luego una activación. Una capa hace lo mismo para muchas neuronas a la vez, y para un lote completo de ejemplos, con una sola multiplicación de matrices.
+
+2
+00:00:14.033 --> 00:00:28.476
+X tiene una fila por ejemplo y una columna por característica: aquí, cuatro ejemplos con tres características. W1 tiene tres filas, una por entrada, y cuatro columnas, una por neurona oculta.
+
+3
+00:00:28.800 --> 00:00:48.769
+El producto da Z1, de cuatro por cuatro: cada fila es un ejemplo y cada columna una neurona. Cada celda combina una fila de X con una columna de W1, así que las dimensiones internas, tres y tres, tienen que coincidir. Luego se suma el sesgo b1 a cada fila.
+
+4
+00:00:49.100 --> 00:00:57.088
+ReLU convierte los negativos en cero, elemento a elemento. El resultado es la salida de la capa oculta: H.
+
+5
+00:00:57.433 --> 00:01:09.183
+La segunda capa repite la receta: H, de cuatro por cuatro, por W2, de cuatro por dos, da la salida: cuatro ejemplos con dos valores cada uno.
+
+6
+00:01:09.500 --> 00:01:19.903
+Si las dimensiones no encajan, NumPy o PyTorch lanzan un error. Revisar la forma de cada matriz es la primera depuración de cualquier red.

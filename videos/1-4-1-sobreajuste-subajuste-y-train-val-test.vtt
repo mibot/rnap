@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.706
+Tenemos veinte puntos con ruido, generados a partir de una onda seno. Probemos tres modelos: polinomios de grado uno, cuatro y quince.
+
+2
+00:00:10.033 --> 00:00:19.646
+Grado uno es una recta: no captura la curva. El error es alto en entrenamiento y también en datos nuevos. Eso es subajuste.
+
+3
+00:00:19.967 --> 00:00:25.400
+Grado cuatro sigue la forma de la onda: el error es bajo en los dos casos.
+
+4
+00:00:25.733 --> 00:00:37.158
+Grado quince pasa casi por cada punto: su error de entrenamiento es el más bajo, pero en datos nuevos se dispara. Memorizó el ruido. Eso es sobreajuste.
+
+5
+00:00:37.500 --> 00:00:54.961
+Para detectarlo, nunca evaluamos con los datos de entrenamiento. Se dividen en tres partes: entrenamiento, para ajustar los pesos; validación, para elegir el modelo y los hiperparámetros; y prueba, que se usa una sola vez, al final.
+
+6
+00:00:55.300 --> 00:01:00.919
+Si usamos la prueba para tomar decisiones, deja de ser una medida honesta del rendimiento.

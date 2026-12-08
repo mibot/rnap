@@ -9,7 +9,9 @@ No necesita servidor de aplicaciones, base de datos, PHP ni compilación: basta 
 ```
 index.html            portada con el mapa del curso
 1-1.html … 1-4.html   cuadernos de la Unidad 1
+2-1.html … 2-4.html   cuadernos de la Unidad 2
 ipynb/                un notebook .ipynb por cuaderno (código + ejercicios)
+videos/               videos cortos (.mp4), sus portadas (.jpg) y subtítulos (.vtt)
 assets/               estilos (nb.css) y utilidades de las figuras (nb.js)
 vendor/               KaTeX (fórmulas) y highlight.js (código), incluidos para no depender de internet
 .nojekyll             indica a GitHub Pages que sirva los archivos sin procesarlos
